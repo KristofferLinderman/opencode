@@ -42,6 +42,10 @@ function truncate(label: string, max: number) {
   return label.length > max ? label.slice(0, max - 1).trimEnd() + "…" : label
 }
 
+function noteKey(field: string, option: string) {
+  return JSON.stringify([field, option])
+}
+
 type FormDraft = {
   tab: number
   answers: Record<string, FormValue | undefined>
@@ -49,6 +53,8 @@ type FormDraft = {
   externalReady: Record<string, boolean>
   selected: number
   editing: boolean
+  notes: Record<string, string | undefined>
+  noteEdit?: { option: string; text: string }
   error: string
 }
 
@@ -84,6 +90,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       externalReady: {},
       selected: formSelected(configuredFields[0], configuredFields[0]?.default),
       editing: false,
+      notes: {},
       error: "",
     },
   )
@@ -185,6 +192,12 @@ export function FormPrompt(props: { form: FormWithLocation }) {
     return "Type your answer"
   })
   const other = createMemo(() => custom() && store.selected === rows().length)
+  const noteOption = createMemo(() => {
+    if (props.form.metadata?.["kind"] !== "question" || !custom()) return
+    const value = configuredRows()[store.selected]?.value
+    return typeof value === "string" ? value : undefined
+  })
+  const editing = () => store.editing || store.noteEdit !== undefined
   const input = createMemo(() => store.custom[answerField()?.key ?? ""] ?? "")
   const customPicked = createMemo(() => {
     const value = input()
@@ -195,6 +208,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
   })
   const customChecked = createMemo(() => customPicked() || (multi() && other() && store.editing))
   const actionLabel = createMemo(() => {
+    if (store.noteEdit) return multi() ? "save note" : single() ? "submit" : "confirm"
     if (confirm()) return "submit"
     const external = externalField()
     if (external) {
@@ -223,7 +237,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
     drafts.set(props.form.id, {
       ...snapshot,
       custom:
-        current && textarea && !textarea.isDestroyed
+        current && !snapshot.noteEdit && textarea && !textarea.isDestroyed
           ? { ...snapshot.custom, [current.key]: textarea.plainText }
           : snapshot.custom,
     })
@@ -245,9 +259,14 @@ export function FormPrompt(props: { form: FormWithLocation }) {
   onCleanup(
     keymap.intercept("key", ({ event, consume }) => {
       if (!active()) return
-      if (textual() || !other() || (store.editing && renderer.currentFocusedEditor === textarea)) return
+      if (textual() || (!store.noteEdit && !other()) || (editing() && renderer.currentFocusedEditor === textarea)) return
       if (event.ctrl || event.meta || event.option || event.super || event.hyper) return
-      if ((!store.editing && event.sequence === " ") || !/^[^\p{C}\p{Zl}\p{Zp}]$/u.test(event.sequence)) return
+      if ((!editing() && event.sequence === " ") || !/^[^\p{C}\p{Zl}\p{Zp}]$/u.test(event.sequence)) return
+      if (store.noteEdit) {
+        setStore("noteEdit", "text", store.noteEdit.text + event.sequence)
+        consume()
+        return
+      }
       const current = answerField()
       if (!current) return
       updateCustom(current, input() + event.sequence)
@@ -275,7 +294,43 @@ export function FormPrompt(props: { form: FormWithLocation }) {
   }
 
   function replySingle(field: FormAnswerField, value: FormValue) {
-    reply({ [field.key]: value })
+    reply({ [field.key]: withNotes(field.key, value) })
+  }
+
+  function withNotes(key: string, value: FormValue): FormValue {
+    // Question answers already accept free-form strings, so the note travels with its option.
+    const annotate = (option: string) => {
+      const note = store.notes[noteKey(key, option)]
+      return note ? `${option} — Note: ${note}` : option
+    }
+    if (Array.isArray(value)) return value.map(annotate)
+    return typeof value === "string" ? annotate(value) : value
+  }
+
+  function editNote() {
+    const current = answerField()
+    const option = noteOption()
+    if (!current || option === undefined) return
+    setStore("noteEdit", { option, text: store.notes[noteKey(current.key, option)] ?? "" })
+  }
+
+  function commitNote(next?: number) {
+    const current = answerField()
+    const note = store.noteEdit
+    if (!current || !note) return
+    setStore("notes", noteKey(current.key, note.option), note.text.trim() || undefined)
+    setStore("noteEdit", undefined)
+    if (!multi() && next === undefined) {
+      pick(note.option)
+      return
+    }
+    if (multi()) {
+      const value = store.answers[current.key]
+      if (!Array.isArray(value) || !value.includes(note.option)) toggle(note.option)
+    } else {
+      answer(current.key, note.option)
+    }
+    if (next !== undefined) selectTab(next)
   }
 
   function pick(value: FormValue, customValue?: string) {
@@ -318,10 +373,12 @@ export function FormPrompt(props: { form: FormWithLocation }) {
     setStore("tab", index)
     setStore("selected", next && isFormAnswerField(next) ? formSelected(next, store.answers[next.key]) : 0)
     setStore("editing", false)
+    setStore("noteEdit", undefined)
     setStore("error", "")
   }
 
   function selectOption() {
+    if (store.noteEdit) return
     if (other()) {
       if (!multi()) {
         setStore("editing", true)
@@ -356,8 +413,13 @@ export function FormPrompt(props: { form: FormWithLocation }) {
   usePaste((event) => {
     if (!active()) return
     const value = stripAnsiSequences(decodePasteBytes(event.bytes)).replace(/\r\n?/g, "\n")
-    if (store.editing && renderer.currentFocusedEditor === textarea) {
+    if (editing() && textarea && renderer.currentFocusedEditor === textarea) {
       textarea.insertText(value)
+      event.preventDefault()
+      return
+    }
+    if (store.noteEdit) {
+      setStore("noteEdit", "text", store.noteEdit.text + value)
       event.preventDefault()
       return
     }
@@ -371,7 +433,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       .then((content) => {
         if (!active() || content?.mime !== "text/plain") return
         const value = stripAnsiSequences(content.data).replace(/\r\n?/g, "\n")
-        if (store.editing || textual()) {
+        if (editing() || textual()) {
           textarea?.insertText(value)
           return
         }
@@ -449,12 +511,25 @@ export function FormPrompt(props: { form: FormWithLocation }) {
     if (!single()) selectTab((store.tab + direction + tabs()) % tabs())
   }
 
+  function moveFromEditor(direction: 1 | -1) {
+    if (!store.noteEdit) {
+      submitInput(textarea?.plainText?.trim() ?? "", direction)
+      return
+    }
+    if (single()) return
+    commitNote((store.tab + direction + tabs()) % tabs())
+  }
+
   function selectTabFromMouse(target?: FormField) {
     const targetIndex = () => {
       const index = target ? fields().findIndex((field) => field === target) : fields().length
       return index === -1 ? fields().length : index
     }
     const move = () => selectTab(targetIndex())
+    if (store.noteEdit) {
+      commitNote(targetIndex())
+      return
+    }
     if (!textual() && !store.editing) {
       move()
       return
@@ -529,7 +604,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       Object.fromEntries(
         fields().flatMap((field) => {
           const value = store.answers[field.key]
-          return value === undefined ? [] : [[field.key, value] as const]
+          return value === undefined ? [] : [[field.key, withNotes(field.key, value)] as const]
         }),
       ),
     )
@@ -557,7 +632,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
   Keymap.createLayer(() => ({
     mode: FORM_MODE,
     priority: 1,
-    enabled: (store.editing || textual()) && !confirm(),
+    enabled: (editing() || textual()) && !confirm(),
     commands: [
       {
         id: "prompt.clear",
@@ -570,7 +645,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
               cancel()
               return
             }
-            setStore("editing", false)
+            setStore({ editing: false, noteEdit: undefined })
             return
           }
           textarea?.setText("")
@@ -585,33 +660,27 @@ export function FormPrompt(props: { form: FormWithLocation }) {
             cancel()
             return
           }
-          setStore("editing", false)
+          setStore({ editing: false, noteEdit: undefined })
         },
       },
       {
         bind: "tab",
         title: "Next field",
         group: "Form",
-        run: () => {
-          const text = textarea?.plainText?.trim() ?? ""
-          submitInput(text)
-        },
+        run: () => moveFromEditor(1),
       },
       {
         bind: "shift+tab",
         title: "Previous field",
         group: "Form",
-        run: () => {
-          const text = textarea?.plainText?.trim() ?? ""
-          submitInput(text, -1)
-        },
+        run: () => moveFromEditor(-1),
       },
       {
         bind: "up",
         title: "Leave answer edit",
         group: "Form",
         run: () => {
-          if (textual() || !textarea || textarea.isDestroyed || store.selected === 0) return false
+          if (store.noteEdit || textual() || !textarea || textarea.isDestroyed || store.selected === 0) return false
           if (textarea.scrollY + textarea.visualCursor.visualRow > 0) return false
           setStore("editing", false)
           setStore("selected", store.selected - 1)
@@ -622,6 +691,10 @@ export function FormPrompt(props: { form: FormWithLocation }) {
         title: "Submit answer edit",
         group: "Form",
         run: () => {
+          if (store.noteEdit) {
+            commitNote()
+            return
+          }
           const text = textarea?.plainText?.trim() ?? ""
           const current = answerField()
           if (!current) return
@@ -648,7 +721,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
 
     return {
       mode: FORM_MODE,
-      enabled: !store.editing && !textual(),
+      enabled: !editing() && !textual(),
       commands: [
         {
           id: "app.exit",
@@ -752,6 +825,9 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                   run: () => setStore("selected", (store.selected + 1) % total),
                 },
                 { bind: "return", title: "Select answer", group: "Form", run: () => selectOption() },
+                ...(noteOption() !== undefined
+                  ? [{ bind: "n", title: "Add note to answer", group: "Form", run: editNote }]
+                  : []),
                 ...(multi()
                   ? [{ bind: "space", title: "Toggle answer", group: "Form", run: () => selectOption() }]
                   : []),
@@ -915,6 +991,12 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                 <For each={rows()}>
                   {(row, i) => {
                     const active = () => i() === store.selected
+                    const note = () => {
+                      const current = answerField()
+                      if (current && typeof row.value === "string") return store.notes[noteKey(current.key, row.value)]
+                    }
+                    const editingNote = () => store.noteEdit?.option === row.value
+                    const hasNote = () => editingNote() || !!note()
                     const picked = () => {
                       const value = store.answers[answerField()?.key ?? ""]
                       if (Array.isArray(value)) return value.includes(String(row.value))
@@ -922,8 +1004,8 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                     }
                     return (
                       <box
-                        onMouseMove={() => setStore("selected", i())}
-                        onMouseDown={() => setStore("selected", i())}
+                        onMouseMove={() => !store.noteEdit && setStore("selected", i())}
+                        onMouseDown={() => !store.noteEdit && setStore("selected", i())}
                         onMouseUp={() => {
                           if (renderer.getSelection()?.getSelectedText()) return
                           selectOption()
@@ -941,6 +1023,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                           <box
                             backgroundColor={theme.background.raised.base}
                             flexDirection="row"
+                            flexShrink={1}
                           >
                             <Show when={multi()}>
                               <text
@@ -957,7 +1040,10 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                                 [{picked() ? "✓" : " "}]
                               </text>
                             </Show>
-                            <text fg={active() ? theme.text.formfield.focused : theme.text.formfield.base}>
+                            <text
+                              fg={active() ? theme.text.formfield.focused : theme.text.formfield.base}
+                              flexShrink={1}
+                            >
                               {row.label}
                             </text>
                           </box>
@@ -965,9 +1051,44 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                             <text fg={theme.text.formfield.selected}>{picked() ? " ✓" : ""}</text>
                           </Show>
                         </box>
+
                         <Show when={row.description}>
                           <box paddingLeft={multi() ? 7 : 3}>
                             <text fg={theme.text.muted}>{row.description}</text>
+                          </box>
+                        </Show>
+
+                        <Show when={hasNote()}>
+                          <box paddingLeft={multi() ? 7 : 3} paddingBottom={1}>
+                            <Show
+                              when={editingNote()}
+                              fallback={<text fg={theme.text.muted}>Note: {note()}</text>}
+                            >
+                              <textarea
+                                cursorStyle={cursorStyle()}
+                                ref={(val: TextareaRenderable) => {
+                                  textarea = val
+                                  val.traits = { status: "ANSWER" }
+                                  queueMicrotask(() => {
+                                    if (val.isDestroyed) return
+                                    val.gotoLineEnd()
+                                    setInputTarget(val)
+                                  })
+                                }}
+                                initialValue={store.noteEdit?.text ?? ""}
+                                placeholder="Add a note…"
+                                placeholderColor={theme.text.muted}
+                                minHeight={1}
+                                maxHeight={6}
+                                textColor={theme.text.formfield.focused}
+                                focusedTextColor={theme.text.formfield.focused}
+                                cursorColor={theme.text.formfield.focused}
+                                onContentChange={(value) => {
+                                  if (!store.noteEdit || !textarea || textarea.isDestroyed) return
+                                  setStore("noteEdit", "text", typeof value === "string" ? value : textarea.plainText)
+                                }}
+                              />
+                            </Show>
                           </box>
                         </Show>
                       </box>
@@ -976,8 +1097,8 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                 </For>
                 <Show when={custom()}>
                   <box
-                    onMouseMove={() => setStore("selected", rows().length)}
-                    onMouseDown={() => setStore("selected", rows().length)}
+                    onMouseMove={() => !store.noteEdit && setStore("selected", rows().length)}
+                    onMouseDown={() => !store.noteEdit && setStore("selected", rows().length)}
                     onMouseUp={() => {
                       if (renderer.getSelection()?.getSelectedText()) return
                       selectOption()
@@ -1095,7 +1216,10 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                       </box>
                     )
                   }
-                  const value = () => formDisplayValue(item, store.answers[item.key], "(none)")
+                  const value = () => {
+                    const answer = store.answers[item.key]
+                    return answer === undefined ? "" : formDisplayValue(item, withNotes(item.key, answer), "(none)")
+                  }
                   const answered = () => store.answers[item.key] !== undefined
                   const missing = () => !answered() && item.required === true
                   const invalid = () => formValidateValue(item, store.answers[item.key])
@@ -1133,13 +1257,13 @@ export function FormPrompt(props: { form: FormWithLocation }) {
         paddingBottom={1}
         justifyContent="space-between"
       >
-        <box flexDirection="row" gap={2}>
+        <box flexDirection="row" gap={2} flexWrap={noteOption() !== undefined ? "wrap" : "no-wrap"}>
           <Show when={!single()}>
             <text fg={theme.text.base}>
               {"⇆"} <span style={{ fg: theme.text.muted }}>tab</span>
             </text>
           </Show>
-          <Show when={!confirm() && !textual() && !externalField() && !store.editing}>
+          <Show when={!confirm() && !textual() && !externalField() && !editing()}>
             <text fg={theme.text.base}>
               {"↑↓"} <span style={{ fg: theme.text.muted }}>select</span>
             </text>
@@ -1153,19 +1277,34 @@ export function FormPrompt(props: { form: FormWithLocation }) {
             fg={theme.text.base}
             onMouseUp={() => {
               if (renderer.getSelection()?.getSelectedText()) return
+              if (store.noteEdit) return commitNote()
               if (confirm()) submit()
               if (externalField()) acknowledgeExternal()
             }}
           >
             enter <span style={{ fg: theme.text.muted }}>{actionLabel()}</span>
           </text>
+          <Show when={noteOption() !== undefined && !editing()}>
+            <text fg={theme.text.base}>
+              n <span style={{ fg: theme.text.muted }}>add note</span>
+            </text>
+          </Show>
           <Show when={externalField()}>
             <text fg={theme.text.base} onMouseUp={copyExternal}>
               c <span style={{ fg: theme.text.muted }}>copy</span>
             </text>
           </Show>
-          <text fg={theme.text.base} onMouseUp={cancel}>
-            esc <span style={{ fg: theme.text.muted }}>{store.editing && !textual() ? "close" : "dismiss"}</span>
+          <text
+            fg={theme.text.base}
+            onMouseUp={() => {
+              if (store.noteEdit) {
+                setStore("noteEdit", undefined)
+                return
+              }
+              cancel()
+            }}
+          >
+            esc <span style={{ fg: theme.text.muted }}>{editing() && !textual() ? "close" : "dismiss"}</span>
           </text>
         </box>
         <Show when={store.error}>

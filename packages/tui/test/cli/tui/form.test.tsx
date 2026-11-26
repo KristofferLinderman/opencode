@@ -27,6 +27,7 @@ async function mountForm(
   height = 20,
   clipboardText?: string,
   response?: { reply?: 404 | 409; cancel?: 404 | 409; syncFailure?: boolean },
+  metadata?: FormWithLocation["metadata"],
 ) {
   const state = path.join(root, "state")
   await mkdir(state, { recursive: true })
@@ -42,6 +43,7 @@ async function mountForm(
     id: "frm_test",
     sessionID: "ses_test",
     title: "Authorization required",
+    metadata,
     fields: fields ?? [
       {
         key: "authorization",
@@ -141,6 +143,113 @@ function mountRecoveringForm(root: string, response: { reply?: 404 | 409; cancel
     response,
   )
 }
+
+test.each(["string", "multiselect"] as const)("adds a note to a predefined %s question answer", async (type) => {
+  await using tmp = await tmpdir()
+  const prompt = await mountForm(
+    tmp.path,
+    80,
+    [
+      {
+        key: "q0",
+        type,
+        custom: true,
+        options: ["Staging", "Production"].map((label) => ({ value: label, label })),
+      },
+    ],
+    20,
+    undefined,
+    undefined,
+    { kind: "question" },
+  )
+  try {
+    expect(prompt.app.captureCharFrame()).toContain("n add note")
+    if (type === "multiselect") prompt.app.mockInput.pressEnter()
+    prompt.app.mockInput.pressArrow("down")
+    prompt.app.mockInput.pressKey("n")
+    await prompt.app.waitForFrame(
+      (frame) => frame.includes("Add a note…") && prompt.app.renderer.currentFocusedEditor instanceof TextareaRenderable,
+    )
+    await prompt.app.mockInput.typeText("After approval")
+    prompt.app.mockInput.pressEnter()
+    if (type === "multiselect") {
+      await prompt.app.waitForFrame((frame) => frame.includes("Note: After approval"))
+      expect(prompt.replies).toEqual([])
+
+      prompt.app.mockInput.pressKey("n")
+      await prompt.app.waitFor(() => prompt.app.renderer.currentFocusedEditor?.plainText === "After approval")
+      await prompt.app.mockInput.typeText(" or sooner")
+      prompt.app.mockInput.pressEscape()
+      await prompt.app.waitFor(() => prompt.app.renderer.currentFocusedEditor === null)
+      expect(prompt.cancellations).toEqual([])
+
+      prompt.app.mockInput.pressArrow("right")
+      await prompt.app.waitForFrame((frame) => frame.includes("Staging, Production — Note: After approval"))
+      prompt.app.mockInput.pressEnter()
+    }
+    await prompt.app.waitFor(() => prompt.replies.length === 1)
+    expect(prompt.replies).toEqual([
+      {
+        answer: {
+          q0: type === "string" ? "Production — Note: After approval" : ["Staging", "Production — Note: After approval"],
+        },
+      },
+    ])
+  } finally {
+    prompt.app.renderer.destroy()
+  }
+})
+
+test.each([44, 100])("spaces the note below a long option at %i columns", async (width) => {
+  await using tmp = await tmpdir()
+  const prompt = await mountForm(
+    tmp.path,
+    width,
+    [
+      {
+        key: "q0",
+        type: "multiselect",
+        custom: true,
+        options: [
+          {
+            value: "preview",
+            label: "A long option that wraps and keeps the final words visible",
+            description: "The description stays below.",
+          },
+        ],
+      },
+    ],
+    20,
+    undefined,
+    undefined,
+    { kind: "question" },
+  )
+  const belowOption = (note: string) => (frame: string) => {
+    const lines = frame.split("\n")
+    const description = lines.findIndex((line) => line.includes("The description stays below."))
+    return (
+      description >= 0 &&
+      lines[description + 1]?.includes(note) &&
+      lines[description + 2]?.replace("┃", "").trim() === "" &&
+      lines[description + 3]?.includes("2. [")
+    )
+  }
+  try {
+    prompt.app.mockInput.pressKey("n")
+    const noteEditor = belowOption("Add a note…")
+    await prompt.app.waitForFrame(
+      (frame) => noteEditor(frame) && prompt.app.renderer.currentFocusedEditor instanceof TextareaRenderable,
+    )
+    expect(prompt.app.captureCharFrame()).toContain("visible")
+    expect(prompt.app.captureCharFrame()).toContain("The description stays below.")
+
+    await prompt.app.mockInput.typeText("Later")
+    prompt.app.mockInput.pressEnter()
+    await prompt.app.waitForFrame(belowOption("Note: Later"))
+  } finally {
+    prompt.app.renderer.destroy()
+  }
+})
 
 test("restores the composer when terminal-form revalidation fails", async () => {
   await using tmp = await tmpdir()
