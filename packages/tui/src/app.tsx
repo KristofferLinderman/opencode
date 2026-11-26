@@ -684,12 +684,12 @@ function App(props: { rebuild?: TuiInput["rebuild"]; relaunch: (sessionID?: stri
         return
       }
 
-      setTerminalTitle(renderer, `OC | ${title.length > 40 ? title.slice(0, 37) + "…" : title}`)
+      setTerminalTitle(renderer, title.length > 40 ? title.slice(0, 37) + "…" : title)
       return
     }
 
     if (route.data.type === "plugin") {
-      setTerminalTitle(renderer, `OC | ${route.data.name}`)
+      setTerminalTitle(renderer, route.data.name)
     }
   })
 
