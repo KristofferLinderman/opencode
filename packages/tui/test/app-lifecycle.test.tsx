@@ -1496,6 +1496,8 @@ test("/rebuild keeps the TUI open on failure and returns the active session on s
   const failure = Promise.withResolvers<void>()
   await using setup = await createAppFixture({
     args: { sessionID: session.id },
+    // The title is read from the tab bar, which auto mode hides inside Herdr panes.
+    config: { tabs: { mode: "on" } },
     rebuild: {
       averageSeconds: 14,
       run: async () => {
