@@ -31,7 +31,8 @@ async function setup(width: number, output = "", newDesigns = false) {
     file: `${temporary.path}/capture.out`,
     status: "running",
     metadata: { sessionID: "ses_fixture" },
-    time: { started: 0 },
+    // A start at the epoch would show a 20,000-day duration that truncates the command at narrow widths.
+    time: { started: Date.now() },
   }
   const state = { output, missing: false, failure: false }
   const requests: { url: URL; method: string }[] = []
@@ -99,7 +100,13 @@ async function setup(width: number, output = "", newDesigns = false) {
     { width, height: 30, kittyKeyboard: true },
   )
   app.renderer.start()
-  await app.waitForFrame((frame) => frame.includes(shell.command))
+  // A failed first wait returns no disposable to the caller; without this the renderer and its timers would keep
+  // running into later test files.
+  await app.waitForFrame((frame) => frame.includes(shell.command)).catch(async (error) => {
+    app.renderer.destroy()
+    await temporary[Symbol.asyncDispose]()
+    throw error
+  })
   return {
     ...app,
     state,
