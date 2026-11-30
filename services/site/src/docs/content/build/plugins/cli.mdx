@@ -366,6 +366,71 @@ updateState((draft) => {
 })
 ```
 
+## Settings
+
+Add rows to the settings dialog with `context.settings.register`. Values are stored in `tui.json` under `plugin_settings.<plugin id>.<key>`, next to the built-in settings, and users can edit them there by hand. Rows are removed when the plugin is disposed, and stored values are removed when the plugin is removed from `tui.json`.
+
+```ts
+const settings = context.settings.register([
+  {
+    key: "compact",
+    title: "Compact status",
+    category: "Session",
+    description: "Whether the Acme status is shown on one line",
+    keywords: ["acme", "status"],
+    default: false,
+    values: [false, true],
+    labels: ["off", "on"],
+  },
+  {
+    key: "interval",
+    title: "Refresh interval",
+    category: "Acme",
+    description: "How often Acme refreshes",
+    default: 30,
+    step: 5,
+    min: 5,
+    max: 300,
+    format: (value: number) => `${value} s`,
+  },
+  {
+    key: "label",
+    title: "Status label",
+    category: "Acme",
+    description: "Text shown before the Acme status",
+    default: "acme",
+    text: true,
+    validate: (value) => (value.length > 20 ? "Use at most 20 characters" : undefined),
+  },
+  {
+    key: "project",
+    title: "Project",
+    category: "Acme",
+    description: "The Acme project to follow",
+    default: null,
+    open: () => context.ui.dialog.select({ title: "Project", options: projects }),
+  },
+])
+```
+
+A row has one kind:
+
+- `values`: enter and ←/→ cycle through the values, shown with `labels` when given.
+- `step`, `min` and `max`: ←/→ change the number.
+- `text: true`: enter opens a prompt. `validate` returns an error message to block saving, and an empty value resets the default.
+- `open`: enter runs it. Return a value to save it, or `undefined` to save nothing. The settings dialog reopens afterwards.
+
+Values are reactive and are passed through unchanged, including values a user edited by hand that do not match the row. The settings dialog marks those rows as invalid. Read values in an effect to react to every change:
+
+```ts
+createEffect(() => {
+  const compact = settings.get("compact")
+})
+await settings.set("interval", 60)
+```
+
+`tui.json` is plain text that users often commit to dotfile repositories. Do not store secrets in settings; use storage or environment variables.
+
 ## Dialogs and toasts
 
 Use promise-based dialogs for alerts, confirmations, text input, and selection.

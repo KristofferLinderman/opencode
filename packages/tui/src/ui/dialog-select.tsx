@@ -872,13 +872,20 @@ export function DialogSelect<T>(props: DialogSelectProps<T>) {
  * `‹ dark ›` cycles with ←/→, `opencode ↵` opens a picker. Other rows pad the value to the same width so it does
  * not shift as the selection moves. Pass it with `footerOverhang: 2` so the value itself ends where plain footers do.
  */
-export function DialogSelectChoice(props: { value: string; active: boolean; open?: boolean }) {
+export function DialogSelectChoice(props: { value: string; active: boolean; open?: boolean; invalid?: boolean }) {
   const theme = useTheme().surface("dialog")
   const text = () => {
     if (!props.active) return `  ${props.value}  `
     return props.open ? `  ${props.value} ↵` : `‹ ${props.value} ›`
   }
-  return <span style={{ fg: props.active ? theme.text.action.primary.focused : theme.text.muted }}>{text()}</span>
+  return (
+    <>
+      <Show when={props.invalid}>
+        <span style={{ fg: theme.text.feedback.error.base }}>invalid </span>
+      </Show>
+      <span style={{ fg: props.active ? theme.text.action.primary.focused : theme.text.muted }}>{text()}</span>
+    </>
+  )
 }
 
 function DialogSelectCategory(props: { title: string; first: boolean }) {

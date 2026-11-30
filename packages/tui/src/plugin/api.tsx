@@ -18,6 +18,8 @@ import type {
   Dialog,
   DialogSelectOptions,
   Page,
+  Setting,
+  SettingValue,
   SlotClaim,
   SlotMap,
   SlotPath,
@@ -46,6 +48,9 @@ import { useOptionalPanel } from "../context/panel"
 import { useLocal } from "../context/local"
 import { errorMessage } from "../util/error"
 import { abbreviateHome } from "../util/path-format"
+import { useConfig } from "../config"
+import { useLog } from "../context/log"
+import { PluginSettings } from "./settings"
 
 export type Dispose = () => Promise<void>
 
@@ -65,13 +70,16 @@ const placements = ["prepend", "append", "before", "after", "replace"] as const 
 // route/slot registration lands there, but ordering and lifecycle stay owned
 // by the provider.
 export type Registry = {
-  has(kind: "routes" | "slots" | "markdown", name: string): boolean
+  has(kind: RegistryKind, name: string): boolean
   set(kind: "routes", name: string, page: Page): void
   set(kind: "slots", name: string, claim: RegisteredSlot): void
   set(kind: "markdown", name: string, render: MarkdownCodeBlockRenderer): void
-  remove(kind: "routes" | "slots" | "markdown", name: string): void
+  set(kind: "settings", name: string, setting: Setting): void
+  remove(kind: RegistryKind, name: string): void
   active(): boolean
 }
+
+type RegistryKind = "routes" | "slots" | "markdown" | "settings"
 
 // The host services a plugin context adapts. Collected once by the provider
 // (hooks must run during component setup) and shared by every activation.
@@ -96,6 +104,8 @@ export function usePluginHost() {
     sessionTabs: useSessionTabs(),
     panel: useOptionalPanel(),
     local: useLocal(),
+    config: useConfig(),
+    log: useLog({ component: "plugin" }),
   }
 }
 
@@ -150,7 +160,7 @@ export function createPluginContext(input: {
   }
   // Unregistering after deactivation is a no-op: deactivate already resets
   // the registration's routes and slots wholesale.
-  const registration = (kind: "routes" | "slots" | "markdown", name: string) => {
+  const registration = (kind: RegistryKind, name: string) => {
     let registered = true
     const unregister = () => {
       if (!registered) return
@@ -161,6 +171,16 @@ export function createPluginContext(input: {
     input.owned.push(async () => unregister())
     return unregister
   }
+  // This activation's settings, for defaults. The registry holds the same rows for the settings dialog.
+  const settings = new Map<string, Setting>()
+  const readSetting = (key: string) => {
+    const setting = settings.get(key)
+    const stored = host.config.data.plugin_settings?.[input.id]
+    if (setting) return PluginSettings.read(stored, setting)
+    return stored?.[key]
+  }
+  const writeSetting = (key: string, value: SettingValue) =>
+    host.config.update((draft) => PluginSettings.write(draft, input.id, key, value)).then(() => undefined)
   let cleanups: Set<() => void> | undefined = new Set()
   input.owned.push(async () => {
     const active = cleanups
@@ -218,6 +238,38 @@ export function createPluginContext(input: {
     storage: {
       store: (key, options) => host.storage.store(`plugin.${input.id}.${key}`, options),
       memory: (key, options) => host.storage.memory(`plugin.${input.id}.${key}`, options),
+    },
+    settings: {
+      register(items) {
+        // Skip, never throw: one bad row must not stop the plugin's setup.
+        const unregisters = items.flatMap((setting) => {
+          const problem = PluginSettings.problem(setting)
+          if (problem) {
+            host.log.warn("plugin setting skipped", { plugin: input.id, problem })
+            return []
+          }
+          if (settings.has(setting.key)) {
+            host.log.warn("plugin setting skipped", { plugin: input.id, problem: `duplicate key ${setting.key}` })
+            return []
+          }
+          settings.set(setting.key, setting)
+          input.registry.set("settings", setting.key, setting)
+          const unregister = registration("settings", setting.key)
+          return [
+            () => {
+              if (settings.get(setting.key) === setting) settings.delete(setting.key)
+              unregister()
+            },
+          ]
+        })
+        return {
+          get: readSetting,
+          set: writeSetting,
+          dispose: () => unregisters.forEach((unregister) => unregister()),
+        }
+      },
+      get: readSetting,
+      set: writeSetting,
     },
     ui: {
       dialog: dialogApi,

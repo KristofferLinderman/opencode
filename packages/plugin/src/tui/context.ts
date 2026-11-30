@@ -546,6 +546,82 @@ export interface UI {
   readonly slot: (claim: SlotClaim) => () => void
 }
 
+/** A JSON value a setting stores in `tui.json`. */
+export type SettingValue = string | number | boolean | null | readonly SettingValue[] | { readonly [key: string]: SettingValue }
+
+interface SettingBase {
+  /** Unique within the plugin. The value is stored at `plugin_settings.<plugin id>.<key>` in `tui.json`. */
+  readonly key: string
+  readonly title: string
+  /** A built-in category such as "Input" or "Session", or a new one. New categories are listed before "Debug". */
+  readonly category: string
+  /** Shown below the list while the row is selected. */
+  readonly description: string
+  /** Extra words search matches. */
+  readonly keywords?: readonly string[]
+}
+
+/** A fixed list of values; enter and ←/→ cycle through them. */
+export interface ChoiceSetting extends SettingBase {
+  readonly default: SettingValue
+  readonly values: readonly SettingValue[]
+  /** Display labels, in the order of `values`. */
+  readonly labels?: readonly string[]
+}
+
+/** A number changed in steps with ←/→. */
+export interface NumberSetting extends SettingBase {
+  readonly default: number
+  readonly step: number
+  readonly min: number
+  readonly max: number
+  readonly format?: (value: number) => string
+}
+
+/**
+ * Enter runs `open`, which may show the plugin's own dialogs. A returned value is saved; `undefined` saves nothing.
+ * The settings dialog reopens afterwards.
+ */
+export interface ActionSetting extends SettingBase {
+  readonly default: SettingValue
+  readonly format?: (value: unknown) => string
+  readonly open: () => Promise<SettingValue | undefined> | SettingValue | undefined
+}
+
+/** Enter opens a text prompt. Submitting an empty value resets the setting to its default. */
+export interface TextSetting extends SettingBase {
+  readonly default: string
+  readonly text: true
+  readonly placeholder?: string
+  /** Returns an error message to block saving. */
+  readonly validate?: (value: string) => string | undefined
+}
+
+/**
+ * A row in the settings dialog. Values are plain text in `tui.json`, which users often commit to dotfile
+ * repositories: never store secrets in settings. Use `storage` or environment variables for those.
+ */
+export type Setting = ChoiceSetting | NumberSetting | ActionSetting | TextSetting
+
+export interface SettingsRegistration {
+  /** Reactive: the stored value, or the default when unset. Hand-edited values are passed through unchanged. */
+  get(key: string): unknown
+  set(key: string, value: SettingValue): Promise<void>
+  /** Removes the rows. Rows are also removed when the plugin is disposed. */
+  dispose(): void
+}
+
+export interface Settings {
+  /**
+   * Adds rows to the settings dialog. A key already registered by this plugin, or a malformed setting, is skipped
+   * and logged. Dispose and register again to change a row, for example its `values`.
+   */
+  register(settings: readonly Setting[]): SettingsRegistration
+  /** Reactive: the stored value, or the registered default when unset. */
+  get(key: string): unknown
+  set(key: string, value: SettingValue): Promise<void>
+}
+
 export interface Context {
   readonly options: Readonly<Record<string, any>>
   readonly location: LocationRef | undefined
@@ -561,5 +637,6 @@ export interface Context {
   }
   readonly keymap: Keymap
   readonly storage: Storage
+  readonly settings: Settings
   readonly ui: UI
 }

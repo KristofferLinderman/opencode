@@ -16,7 +16,7 @@ import {
 import path from "path"
 import { stat } from "fs/promises"
 import { fileURLToPath } from "url"
-import type { Page } from "@opencode/plugin/tui/context"
+import type { Page, Setting } from "@opencode/plugin/tui/context"
 import { Host } from "@opencode/plugin/host"
 import { resolveSlots, type Claim } from "./structure"
 import { createStore, produce, reconcile as reconcileStore, unwrap } from "solid-js/store"
@@ -34,6 +34,7 @@ import { createPluginSources } from "./source"
 import { isMissingPath } from "../util/config-directories"
 import { createMarkdownRenderer } from "./markdown"
 import { useLog, type LogTags } from "../context/log"
+import { PluginSettings } from "./settings"
 
 export interface PackageSource {
   readonly prepare: (spec: string, install?: boolean) => Promise<Host.Target>
@@ -62,6 +63,8 @@ type Value = {
     readonly resolved: () => ReturnType<typeof resolveSlots<SlotRender>>
   }
   readonly markdown: () => MarkdownOptions["renderBlock"]
+  /** Settings rows of active plugins, in plugin then registration order. */
+  readonly settings: () => readonly PluginSettings.PluginSetting[]
   readonly activate: (id: string) => Promise<boolean>
   readonly deactivate: (id: string) => Promise<boolean>
 }
@@ -76,6 +79,7 @@ type Registration = {
   routes: Record<string, Page>
   slots: Record<string, RegisteredSlot>
   markdown: Record<string, MarkdownCodeBlockRenderer>
+  settings: Record<string, Setting>
   cleanups: Dispose[]
 }
 
@@ -83,7 +87,7 @@ type Registration = {
 type Desired = Pick<Registration, "plugin" | "source" | "target" | "version" | "options"> & { enabled: boolean }
 type Trace = <T>(stage: string, tags: LogTags, task: () => Promise<T>) => Promise<T>
 
-const PluginContext = createContext<Value>()
+export const PluginContext = createContext<Value>()
 
 export function PluginProvider(props: ParentProps<{ packages: PackageSource; directories: string[] }>) {
   const host = usePluginHost()
@@ -93,6 +97,11 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
   const client = useClient()
   const data = useData()
   const [serverPlugins, setServerPlugins] = createSignal<readonly PluginInfo[]>([])
+  const [serverLoaded, setServerLoaded] = createSignal(false)
+  // Which tui.json plugin entry each plugin id was loaded from, so settings are pruned only for uninstalled plugins.
+  const [settingSources, setSettingSources] = host.storage.store("plugin-settings", {
+    initial: { sources: {} as Record<string, string> },
+  })
   const serverTuiPlugins = createMemo(() =>
     serverPlugins().filter(
       (plugin): plugin is PluginInfo & { readonly source: { readonly type: "package" } | { readonly type: "local" } } =>
@@ -145,6 +154,7 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
     setStore("registrations", id, "routes", reconcileStore({}))
     setStore("registrations", id, "slots", reconcileStore({}))
     setStore("registrations", id, "markdown", reconcileStore({}))
+    setStore("registrations", id, "settings", reconcileStore({}))
   }
 
   const activate = async (id: string) => {
@@ -164,9 +174,9 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
       registry: {
         has: (kind, name) => Boolean(store.registrations[id]?.[kind][name]),
         set: (
-          kind: "routes" | "slots" | "markdown",
+          kind: "routes" | "slots" | "markdown" | "settings",
           name: string,
-          value: Page | RegisteredSlot | MarkdownCodeBlockRenderer,
+          value: Page | RegisteredSlot | MarkdownCodeBlockRenderer | Setting,
         ) => setStore("registrations", id, kind, name, () => value),
         remove: (kind, name) =>
           setStore(
@@ -484,7 +494,35 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
           action: { label: "Open plugins", run: () => host.keymap.dispatch("plugins.list") },
         })
     setStore("states", reconcileStore(states))
+    await pruneSettings(
+      desired,
+      new Set(entries.flatMap((source) => (source.optional ? [] : [pluginTarget(source.entry)]))),
+    ).catch((error) => log.warn("plugin settings prune failed", { error: errorMessage(error) }))
     log.info("plugin reconciliation completed", { id, durationMs: Date.now() - started, plugins: desired.size })
+  }
+  // Deletes the stored settings of plugins removed from tui.json. Waits for the server's plugin list, which can still
+  // provide a plugin that left tui.json.
+  const pruneSettings = async (desired: ReadonlyMap<string, Desired>, configured: ReadonlySet<string>) => {
+    const recorded = [...desired.values()].flatMap((item) =>
+      item.target !== undefined && configured.has(item.target) && settingSources.sources[item.plugin.id] !== item.target
+        ? [[item.plugin.id, item.target] as const]
+        : [],
+    )
+    if (recorded.length)
+      await setSettingSources((draft) => recorded.forEach(([id, target]) => (draft.sources[id] = target)))
+    if (!serverLoaded()) return
+    const stale = PluginSettings.uninstalled({
+      sources: settingSources.sources,
+      configured,
+      loaded: new Set(desired.keys()),
+    })
+    if (!stale.length) return
+    const orphans = stale.filter((id) => config.data.plugin_settings?.[id] !== undefined)
+    if (orphans.length) {
+      await config.update((draft) => orphans.forEach((id) => delete draft.plugin_settings?.[id]))
+      log.info("plugin settings pruned", { plugins: orphans })
+    }
+    await setSettingSources((draft) => stale.forEach((id) => delete draft.sources[id]))
   }
   const slotItems = new WeakMap<SlotRender, Claim<SlotRender>>()
   // The mounted slot tree: path -> live <Slot> instance count. Reference
@@ -526,7 +564,7 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
   const resolved = createMemo(() => resolveSlots({ paths: new Set(Object.keys(mounted)), claims: claims() }))
   createEffect(
     on(
-      () => JSON.stringify([serverTuiPlugins(), config.data.plugins ?? []]),
+      () => JSON.stringify([serverLoaded(), serverTuiPlugins(), config.data.plugins ?? []]),
       () => {
         npmFailures.clear()
         void enqueue(reconcile).then(
@@ -548,7 +586,10 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
                 serverPluginName(previous) === serverPluginName(plugin) && isDeepEqual(previous.state, plugin.state),
             ),
         )
-        setServerPlugins(response.data)
+        batch(() => {
+          setServerPlugins(response.data)
+          setServerLoaded(true)
+        })
         const first = failed[0]
         if (!first) return
         host.toast.show({
@@ -608,6 +649,12 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
         route: (id, name) => store.registrations[id]?.routes[name]?.render,
         slots: { register: registerSlot, resolved },
         markdown,
+        settings: () =>
+          Object.entries(store.registrations).flatMap(([plugin, registration]) =>
+            registration.active
+              ? Object.values(registration.settings).map((setting) => ({ plugin, setting }))
+              : [],
+          ),
         // Manual dialog toggles join the same chain as reconciles so a
         // toggle mid-reload cannot mix registrations across generations.
         activate: (id) => enqueue(() => activate(id)),
@@ -617,6 +664,10 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
       {props.children}
     </PluginContext.Provider>
   )
+}
+
+function pluginTarget(entry: string | { readonly package: string }) {
+  return typeof entry === "string" ? entry : entry.package
 }
 
 function serverPluginName(plugin: PluginInfo) {
@@ -708,6 +759,7 @@ function toRegistration(item: Desired): Registration {
     routes: {},
     slots: {},
     markdown: {},
+    settings: {},
     cleanups: [],
   }
 }
@@ -748,6 +800,10 @@ function isPlugin(value: unknown): value is Plugin.Definition {
     "setup" in value &&
     typeof value.setup === "function"
   )
+}
+
+export function useOptionalPlugin() {
+  return useContext(PluginContext)
 }
 
 export function usePlugin() {

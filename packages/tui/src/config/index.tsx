@@ -80,6 +80,11 @@ export const Info = Schema.Struct({
   plugins: Schema.optional(Schema.Array(Plugin)).annotate({
     description: "Ordered plugin enablement directives and external package declarations",
   }),
+  plugin_settings: Schema.optional(Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Unknown))).annotate(
+    {
+      description: "Values of settings plugins add to the settings dialog, by plugin id and setting key",
+    },
+  ),
   leader: Schema.optional(
     Schema.Struct({
       timeout: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0))).annotate({
@@ -351,6 +356,11 @@ const ConfigContext = createContext<{
   path?: string
   update: Interface["update"]
 }>()
+
+/** Provides an existing config to dialogs that are rendered outside the tree that owns it. */
+export function ConfigScope(props: { value: ReturnType<typeof useConfig>; children: JSX.Element }) {
+  return <ConfigContext.Provider value={props.value}>{props.children}</ConfigContext.Provider>
+}
 
 export function ConfigProvider(props: {
   config: Resolved
