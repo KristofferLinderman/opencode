@@ -24,6 +24,7 @@ import { Model } from "../model.js"
 import { Mcp } from "../mcp/index.js"
 import { Session } from "../session.js"
 import { InstructionEntry } from "../session/instruction-entry.js"
+import { SessionTitle } from "../session/title.js"
 import { PersistentPty } from "../persistent-pty.js"
 import { Provider } from "../provider.js"
 import { Reference } from "../reference.js"
@@ -624,6 +625,14 @@ export const make = Effect.fn("PluginHost.make")(function* (plugin: Pick<Interfa
           .interrupt(input.sessionID, { resume: input.resume })
           .pipe(Effect.map((interrupted) => ({ interrupted }))),
       wait: (input) => sessions.wait(input.sessionID),
+      title: {
+        generate: Effect.fn(function* (input) {
+          const session = yield* sessions.get(input.sessionID)
+          yield* SessionTitle.Service.use((title) => title.generate(input.sessionID)).pipe(
+            Effect.provide(locations.get(session.location)),
+          )
+        }),
+      },
       context: (input) => sessions.context(input.sessionID),
       instructions: {
         entry: {

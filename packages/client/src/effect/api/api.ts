@@ -588,6 +588,12 @@ export type ExperimentalSessionWaitOperation<E = never> = (
   input: ExperimentalSessionWaitInput,
 ) => Effect.Effect<ExperimentalSessionWaitOutput, E>
 
+export type ExperimentalSessionTitleGenerateInput = { readonly sessionID: Session.ID }
+export type ExperimentalSessionTitleGenerateOutput = void
+export type ExperimentalSessionTitleGenerateOperation<E = never> = (
+  input: ExperimentalSessionTitleGenerateInput,
+) => Effect.Effect<ExperimentalSessionTitleGenerateOutput, E>
+
 export type ExperimentalSessionInstructionsEntryListInput = { readonly sessionID: Session.ID }
 export type ExperimentalSessionInstructionsEntryListOutput = ReadonlyArray<InstructionEntry.Info>
 export type ExperimentalSessionInstructionsEntryListOperation<E = never> = (
@@ -1447,6 +1453,7 @@ export interface ExperimentalSessionApi<E = never> {
   readonly export: ExperimentalSessionExportOperation<E>
   readonly skill: ExperimentalSessionSkillOperation<E>
   readonly wait: ExperimentalSessionWaitOperation<E>
+  readonly title: { readonly generate: ExperimentalSessionTitleGenerateOperation<E> }
   readonly instructions: {
     readonly entry: {
       readonly list: ExperimentalSessionInstructionsEntryListOperation<E>

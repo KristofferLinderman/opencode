@@ -542,6 +542,20 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
       ),
     )
     .add(
+      HttpApiEndpoint.post("session.title.generate", "/api/experimental/session/:sessionID/title/generate", {
+        params: { sessionID: Session.ID },
+        success: HttpApiSchema.NoContent,
+        error: [SessionNotFoundError, LocationNotFoundError],
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.session.title.generate",
+          summary: "Generate session title",
+          description:
+            "Name the session with the small model: from its first message when untitled, otherwise a different title from the recent conversation. Returns once the title is written, or when there is nothing to name it from. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+    )
+    .add(
       HttpApiEndpoint.post("session.revert.stage", "/api/session/:sessionID/revert/stage", {
         params: { sessionID: Session.ID },
         payload: Schema.Struct({ messageID: SessionMessage.ID, files: Schema.Boolean.pipe(Schema.optional) }),

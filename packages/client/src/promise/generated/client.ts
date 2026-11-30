@@ -95,6 +95,8 @@ import type {
   ExperimentalSessionSkillOutput,
   ExperimentalSessionWaitInput,
   ExperimentalSessionWaitOutput,
+  ExperimentalSessionTitleGenerateInput,
+  ExperimentalSessionTitleGenerateOutput,
   ExperimentalSessionInstructionsEntryListInput,
   ExperimentalSessionInstructionsEntryListOutput,
   ExperimentalSessionInstructionsEntryPutInput,
@@ -1167,6 +1169,19 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ),
+        title: {
+          generate: (input: ExperimentalSessionTitleGenerateInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalSessionTitleGenerateOutput>(
+              {
+                method: "POST",
+                path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/title/generate`,
+                successStatus: 204,
+                declaredStatuses: [400, 401, 404],
+                empty: true,
+              },
+              requestOptions,
+            ),
+        },
         instructions: {
           entry: {
             list: (input: ExperimentalSessionInstructionsEntryListInput, requestOptions?: RequestOptions) =>

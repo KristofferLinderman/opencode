@@ -457,6 +457,17 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         }),
       )
       .handle(
+        "session.title.generate",
+        Effect.fn(function* (ctx) {
+          const info = yield* requireSession(ctx.params.sessionID)
+          yield* SessionTitle.Service.use((title) => title.generate(ctx.params.sessionID)).pipe(
+            instances.provide(info),
+            locationErrors,
+          )
+          return HttpApiSchema.NoContent.make()
+        }),
+      )
+      .handle(
         "session.revert.stage",
         Effect.fn(function* (ctx) {
           yield* Effect.log("session.revert.stage", {

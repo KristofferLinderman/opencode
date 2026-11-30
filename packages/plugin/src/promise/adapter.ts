@@ -697,6 +697,9 @@ export function fromPromise(plugin: Plugin) {
             update: adaptApiMethod(SessionEndpoints["session.update"], host.session.update),
             move: adaptApiMethod(SessionEndpoints["session.move"], host.session.move),
             wait: adaptApiMethod(SessionEndpoints["session.wait"], host.session.wait),
+            title: {
+              generate: adaptApiMethod(SessionEndpoints["session.title.generate"], host.session.title.generate),
+            },
             context: adaptApiMethod(SessionEndpoints["session.context"], host.session.context),
             instructions: {
               entry: {

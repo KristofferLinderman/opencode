@@ -2,11 +2,23 @@ import { expect } from "bun:test"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHost } from "@opencode/core/plugin/host"
 import { Session } from "@opencode/core/session"
-import { Effect } from "effect"
+import { SessionTitle } from "@opencode/core/session/title"
+import { Effect, Layer } from "effect"
 import { testEffect } from "../lib/effect"
-import { PluginTestLayer } from "./fixture"
+import { makePluginTestLayer, PluginTestLayer } from "./fixture"
 
 const it = testEffect(PluginTestLayer)
+const titled: string[] = []
+const withTitles = testEffect(
+  makePluginTestLayer(undefined, undefined, [
+    SessionTitle.node.replace(
+      Layer.succeed(
+        SessionTitle.Service,
+        SessionTitle.Service.of({ generate: (sessionID) => Effect.sync(() => void titled.push(sessionID)) }),
+      ),
+    ),
+  ]),
+)
 
 it.live("plugins archive sessions through session.update", () =>
   Effect.gen(function* () {
@@ -34,5 +46,16 @@ it.live("plugins unarchive sessions through session.update", () =>
 
     yield* context.session.update({ sessionID: session.id, archived: false })
     expect((yield* sessions.get(session.id)).time.archived).toBeUndefined()
+  }),
+)
+
+withTitles.live("plugins generate a title explicitly, at the session's location", () =>
+  Effect.gen(function* () {
+    const plugins = yield* Plugin.Service
+    const context = yield* PluginHost.make(plugins, "test")
+    const session = yield* context.session.create({ title: "Named" })
+
+    yield* context.session.title.generate({ sessionID: session.id })
+    expect(titled).toEqual([session.id])
   }),
 )
