@@ -3,7 +3,7 @@ import { testRender } from "@opentui/solid"
 import { expect, test } from "bun:test"
 import type { Setting } from "@opencode/plugin/tui/context"
 import { TextareaRenderable } from "@opentui/core"
-import { createSignal, onMount } from "solid-js"
+import { createSignal, getOwner, onCleanup, onMount } from "solid-js"
 import { DialogConfig } from "../../src/component/dialog-config"
 import { Config, ConfigProvider } from "../../src/config"
 import { Keymap } from "../../src/context/keymap"
@@ -147,5 +147,52 @@ test("a text row blocks invalid input and saves valid input", async () => {
     expect(harness.saved).toEqual([])
   } finally {
     harness.app.renderer.destroy()
+  }
+})
+
+// The app mounts the plugin provider below the dialog provider, so dialogs see plugin rows only through the owner
+// a component inside the plugin provider lends them.
+test("plugin rows show when the plugin provider is mounted below the dialog provider", async () => {
+  await using temporary = await tmpdir()
+  const info: Config.Info = {}
+  const service: Config.Interface = { get: async () => info, update: async () => info }
+  const app = await testRender(
+    () => (
+      <TestTuiContexts directory={temporary.path} paths={{ state: temporary.path }}>
+        <ConfigProvider
+          config={Config.resolve(
+            { experimental: { "new-designs": false }, theme: { name: "opencode-classic" } },
+            { terminalSuspend: true, environment: {} },
+          )}
+          service={service}
+        >
+          <ThemeProvider mode="dark" source={emptyThemeSource}>
+            <Keymap.Provider>
+              <ToastProvider>
+                <DialogProvider>
+                  <PluginContext.Provider value={{ settings: () => [{ plugin: "acme", setting: mode }] } as never}>
+                    {(() => {
+                      const dialog = useDialog()
+                      onCleanup(dialog.provideContexts(getOwner()))
+                      onMount(() =>
+                        dialog.replace(() => <DialogConfig current={PluginSettings.rowID("acme", "mode")} />),
+                      )
+                      return null
+                    })()}
+                  </PluginContext.Provider>
+                </DialogProvider>
+              </ToastProvider>
+            </Keymap.Provider>
+          </ThemeProvider>
+        </ConfigProvider>
+      </TestTuiContexts>
+    ),
+    { width: 100, height: 40, kittyKeyboard: true },
+  )
+  try {
+    app.renderer.start()
+    await app.waitForFrame((frame) => frame.includes("Acme mode"))
+  } finally {
+    app.renderer.destroy()
   }
 })

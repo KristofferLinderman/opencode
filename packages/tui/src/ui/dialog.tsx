@@ -4,12 +4,14 @@ import {
   children,
   createContext,
   createEffect,
+  createRoot,
   createSignal,
   For,
   onCleanup,
   Show,
   useContext,
   type JSX,
+  type Owner,
   type ParentProps,
 } from "solid-js"
 import { Keymap } from "../context/keymap"
@@ -384,6 +386,9 @@ function init() {
 
   const renderer = useRenderer()
   const keymap = Keymap.use()
+  // Dialogs render here, above providers mounted below this one (plugins among them). A component deep in
+  // the tree lends its owner so dialog content can read those contexts too.
+  const [contextOwner, setContextOwner] = createSignal<Owner | null>(null)
 
   createEffect(() => {
     if (store.stack.length === 0) return
@@ -488,6 +493,12 @@ function init() {
     get stack() {
       return store.stack
     },
+    contextOwner,
+    /** Lets dialog content read the contexts available at `owner`. Returns a function that undoes it. */
+    provideContexts(owner: Owner | null) {
+      setContextOwner(() => owner)
+      return () => setContextOwner((current) => (current === owner ? null : current))
+    },
     get size() {
       return store.size
     },
@@ -542,7 +553,19 @@ export function DialogProvider(props: ParentProps) {
             {/* Render each entry once: inserting the element function directly would re-run it, remounting
                 the dialog with fresh state, whenever a signal it reads at its root (e.g. a top-level <Show>) changes. */}
             <Show when={value.stack.at(-1)} keyed>
-              {(item) => item.element()}
+              {(item) => {
+                const owner = value.contextOwner()
+                if (!owner) return item.element()
+                // A root under the lent owner resolves its contexts, yet is disposed with this dialog entry. It
+                // skips <Dialog>'s own theme scope, so that is provided again.
+                let dispose = () => {}
+                const element = createRoot((done) => {
+                  dispose = done
+                  return <ThemeContextProvider context="dialog">{item.element()}</ThemeContextProvider>
+                }, owner)
+                onCleanup(() => dispose())
+                return element
+              }}
             </Show>
           </Dialog>
         </Show>

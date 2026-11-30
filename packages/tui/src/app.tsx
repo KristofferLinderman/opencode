@@ -33,6 +33,7 @@ import {
   onMount,
   onCleanup,
   batch,
+  getOwner,
   Show,
 } from "solid-js"
 import {
@@ -525,6 +526,8 @@ function App(props: { rebuild?: TuiInput["rebuild"]; relaunch: (sessionID?: stri
   const dimensions = useTerminalDimensions()
   const renderer = useRenderer()
   const dialog = useDialog()
+  // Dialogs render above the plugin provider; lend them this owner so the settings dialog sees plugin rows.
+  onCleanup(dialog.provideContexts(getOwner()))
   const local = useLocal()
   const sessionTabs = useSessionTabs()
   const panels = usePanel()
