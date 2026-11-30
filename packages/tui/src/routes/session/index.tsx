@@ -2300,20 +2300,26 @@ function AssistantFooter(props: { message: SessionMessageAssistant }) {
           if (leftMessage(event)) ctx.hoverAssistant(props.message.id, false)
         }}
       >
-        <box flexDirection="row" flexWrap="wrap">
-          <text fg={props.message.error ? theme.text.muted : local.agent.color(props.message.agent)} wrapMode="none">
+        {/* One row: a wrapped footer changes height when the duration grows, which moves the transcript below it. The
+            model name gives way first. */}
+        <box flexDirection="row">
+          <text
+            fg={props.message.error ? theme.text.muted : local.agent.color(props.message.agent)}
+            wrapMode="none"
+            flexShrink={0}
+          >
             {Locale.titlecase(props.message.agent)}
           </text>
 
           <Show when={ctx.terminal.width >= 28}>
-            <text fg={theme.text.muted} wrapMode="none" maxWidth="100%" truncate>
+            <text fg={theme.text.muted} wrapMode="none" flexShrink={1} minWidth={0} truncate>
               {" "}
               · {model()}
             </text>
           </Show>
 
           <Show when={duration() && (ctx.terminal.width < 28 || ctx.terminal.width >= 36)}>
-            <text fg={theme.text.muted} wrapMode="none">
+            <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
               {" "}
               · {Locale.duration(duration())}
             </text>
@@ -2326,7 +2332,7 @@ function AssistantFooter(props: { message: SessionMessageAssistant }) {
                 (config.data.session.timestamps !== "divider" || ctx.latestAssistant() === props.message.id))
             }
           >
-            <text fg={theme.text.muted} wrapMode="none">
+            <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
               {" · "}
               {Locale.time(time())}
             </text>
@@ -2334,7 +2340,7 @@ function AssistantFooter(props: { message: SessionMessageAssistant }) {
 
           <Show when={config.data.session.tps && tokensPerSecond()}>
             {(value) => (
-              <text fg={theme.text.muted} wrapMode="none">
+              <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
                 {" "}
                 · {value().toFixed(1)} tok/s
               </text>
@@ -2342,7 +2348,7 @@ function AssistantFooter(props: { message: SessionMessageAssistant }) {
           </Show>
 
           <Show when={interrupted()}>
-            <text fg={theme.text.muted} wrapMode="none">
+            <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
               {" "}
               · interrupted
             </text>
