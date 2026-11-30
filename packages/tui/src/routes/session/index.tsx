@@ -20,7 +20,7 @@ import { createStore, reconcile } from "solid-js/store"
 import { useData } from "../../context/data"
 import { SplitBorder } from "../../ui/border"
 import { useSessionLinks } from "../../ui/session-link"
-import { useTuiPaths, useTuiTerminalEnvironment } from "../../context/runtime"
+import { useTuiTerminalEnvironment } from "../../context/runtime"
 import { Spinner, SPINNER_FRAMES } from "../../component/spinner"
 import { PatchDiff } from "../../component/patch-diff"
 import { useTheme, useThemes } from "../../context/theme"
@@ -134,6 +134,7 @@ import { containsAnchor, createTimelineAnchors, groupID } from "./anchors"
 import { rowsAfter, rowsBefore, rowWeight } from "./mount-budget"
 import { findMatches, findParts, findPattern, sameFindMatch, type FindMatch } from "./find"
 import { FindBar, FindText, useFindHighlight } from "./find-view"
+import { processDirectory } from "../../util/process-directory"
 export { InlineToolRow } from "./message-parts"
 export { toolDisplay } from "./message-parts"
 
@@ -161,7 +162,6 @@ export function Session(props: {
 }) {
   const epilogue = useEpilogue()
   const clipboard = useClipboard()
-  const paths = useTuiPaths()
   const writeExport = async (file: string, content: string) => {
     await mkdir(path.dirname(file), { recursive: true })
     await writeFile(file, content)
@@ -1530,7 +1530,7 @@ export function Session(props: {
           }
 
           const filepath = path.join(
-            options.location === "temp" ? tmpdir() : paths.cwd,
+            options.location === "temp" ? tmpdir() : processDirectory(),
             `session-${crypto.randomUUID()}.${options.format === "markdown" ? "md" : "json"}`,
           )
           await writeExport(filepath, content)

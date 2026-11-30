@@ -107,7 +107,9 @@ import { COMMAND_PALETTE_COMMAND, Keymap, type KeymapCommand } from "./context/k
 import { DialogVariant } from "./component/dialog-variant"
 import { DialogSpeed } from "./component/dialog-speed"
 import { destroyRenderer, setTerminalTitle } from "./util/renderer"
-import { cliErrorMessage, errorFormat } from "./util/error"
+import { cliErrorMessage, errorFormat, errorMessage } from "./util/error"
+import { followDirectory, restoreDirectory } from "./util/process-directory"
+import { isMissingPath } from "./util/config-directories"
 import { AttentionProvider } from "./context/attention"
 import { StorageProvider, useStorage } from "./context/storage"
 import { SessionTerminalsProvider } from "./context/session-terminals"
@@ -217,6 +219,8 @@ export type TuiInput = {
 
 export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
   const log = input.log ?? (() => {})
+  // The process follows the active session's folder while running; relaunches and the shell get the launch folder back.
+  const origin = { directory: process.cwd(), pwd: process.env.PWD }
   const global = yield* Global.Service
   const config = Config.resolve(yield* Effect.tryPromise(() => input.config.get()), {
     terminalSuspend: process.platform !== "win32",
@@ -440,15 +444,21 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                                                                               <PluginProvider
                                                                                 packages={input.packages}
                                                                                 directories={pluginDirectories}
+                                                                                resolveDirectories={(cwd) =>
+                                                                                  localPluginDirectories(
+                                                                                    cwd,
+                                                                                    global.config,
+                                                                                  )
+                                                                                }
                                                                               >
-                                                                                  <App
-                                                                                    rebuild={input.rebuild}
-                                                                                    relaunch={(sessionID) => {
-                                                                                      if (renderer.isDestroyed) return
-                                                                                      exit.relaunch = { sessionID }
-                                                                                      destroyRenderer(renderer)
-                                                                                    }}
-                                                                                  />
+                                                                                <App
+                                                                                  rebuild={input.rebuild}
+                                                                                  relaunch={(sessionID) => {
+                                                                                    if (renderer.isDestroyed) return
+                                                                                    exit.relaunch = { sessionID }
+                                                                                    destroyRenderer(renderer)
+                                                                                  }}
+                                                                                />
                                                                               </PluginProvider>
                                                                             </PanelProvider>
                                                                           </UpdateNotificationProvider>
@@ -493,7 +503,7 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
       yield* shutdown.await
       return { ...exit }
     }),
-  )
+  ).pipe(Effect.ensuring(Effect.sync(() => restoreDirectory(origin))))
   if (result.relaunch) return result.relaunch
   yield* Effect.sync(() => {
     if (result.reason !== undefined)
@@ -663,6 +673,33 @@ function App(props: { rebuild?: TuiInput["rebuild"]; relaunch: (sessionID?: stri
 
   createEffect(() => {
     renderer.useMouse = config.data.mouse
+  })
+
+  // Run the TUI process in the active session's folder so terminal workspace managers (Herdr) follow it. Without a
+  // session the process stays where it last was.
+  const followed = createMemo(
+    () => {
+      if (route.data.type !== "session") return
+      const session = data.session.get(route.data.sessionID)
+      return session && { sessionID: session.id, directory: session.location.directory }
+    },
+    undefined,
+    { equals: (a, b) => a?.sessionID === b?.sessionID && a?.directory === b?.directory },
+  )
+  const unreachable = new Set<string>()
+  createEffect(() => {
+    const target = followed()
+    if (!target) return
+    const error = followDirectory(target.directory)
+    const key = `${target.sessionID}\0${target.directory}`
+    // A missing folder already shows the session's location-unavailable screen; a toast would only cover it.
+    if (!error || isMissingPath(error) || unreachable.has(key)) return
+    unreachable.add(key)
+    toast.show({
+      variant: "warning",
+      title: "Terminal folder unchanged",
+      message: `Couldn't enter ${target.directory}: ${errorMessage(error)}`,
+    })
   })
 
   let active: { id: string; title?: string } | undefined

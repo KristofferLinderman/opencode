@@ -14,6 +14,7 @@ export type TuiApp = Readonly<{
 }>
 
 export type TuiPaths = Readonly<{
+  /** The launch directory. Session tabs persist under it; the live process directory is `processDirectory()`. */
   cwd: string
   home: string
   state: string

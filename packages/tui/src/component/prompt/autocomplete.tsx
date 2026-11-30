@@ -43,6 +43,7 @@ import { stringWidth } from "../../util/string-width"
 import { parseFileLineRange, stripFileLineRange } from "../../prompt/parse"
 import { moveSelection, reconcileSelectionWindow, revealSelectionOffset } from "../../ui/select-controller"
 import { directoryAutocomplete, slashArgumentAutocomplete } from "../../prompt/directory-completion"
+import { processDirectory } from "../../util/process-directory"
 
 export type AutocompleteRef = {
   onInput: (value: string) => void
@@ -298,7 +299,7 @@ export function Autocomplete(props: {
   })
 
   function normalizeMentionPath(filePath: string) {
-    const baseDir = location.current?.directory || data.location.info()?.directory || paths.cwd
+    const baseDir = location.current?.directory || data.location.info()?.directory || processDirectory()
     const absolute = path.resolve(filePath)
     const relative = path.relative(baseDir, absolute)
 
@@ -344,7 +345,7 @@ export function Autocomplete(props: {
       if (input.visible === "directory") {
         const result = await directoryAutocomplete(
           client.api.file,
-          { ...requestLocation, directory: requestLocation.directory ?? paths.cwd },
+          { ...requestLocation, directory: requestLocation.directory ?? processDirectory() },
           base,
           paths.home,
         ).catch(() => undefined)

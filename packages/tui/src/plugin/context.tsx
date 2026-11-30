@@ -35,6 +35,7 @@ import { isMissingPath } from "../util/config-directories"
 import { createMarkdownRenderer } from "./markdown"
 import { useLog, type LogTags } from "../context/log"
 import { PluginSettings } from "./settings"
+import { processDirectory } from "../util/process-directory"
 
 export interface PackageSource {
   readonly prepare: (spec: string, install?: boolean) => Promise<Host.Target>
@@ -89,7 +90,14 @@ type Trace = <T>(stage: string, tags: LogTags, task: () => Promise<T>) => Promis
 
 export const PluginContext = createContext<Value>()
 
-export function PluginProvider(props: ParentProps<{ packages: PackageSource; directories: string[] }>) {
+export function PluginProvider(
+  props: ParentProps<{
+    packages: PackageSource
+    directories: string[]
+    // Local plugin directories for a working directory; re-run when the process follows another session's folder.
+    resolveDirectories: (cwd: string) => Promise<string[]>
+  }>,
+) {
   const host = usePluginHost()
   const log = useLog({ component: "plugin" })
   const config = useConfig()
@@ -110,7 +118,7 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
         (plugin.source.type === "package" || plugin.source.type === "local"),
     ),
   )
-  const directory = config.path ? path.dirname(config.path) : process.cwd()
+  const [directories, setDirectories] = createSignal(props.directories)
   const [store, setStore] = createStore({
     ready: false,
     states: [] as ReadonlyArray<State>,
@@ -291,18 +299,18 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
   const reconcile = async () => {
     const id = ++reconciliationID
     const started = Date.now()
+    const directory = config.path ? path.dirname(config.path) : process.cwd()
+    const scanned = directories()
     log.info("plugin reconciliation started", { id })
-    await trace("watch", { reconciliation: id, directories: props.directories }, () =>
-      Promise.all(props.directories.map(watcher.wait)).then(() => undefined),
+    await trace("watch", { reconciliation: id, directories: scanned }, () =>
+      Promise.all(scanned.map(watcher.wait)).then(() => undefined),
     )
     // Discovery admits TUI-only plugins while server inventory carries combined plugins.
     // Their overlap is intentional; explicit configuration remains the final authority.
     const entries = mergePluginTargets(
       [
         ...(
-          await trace("discover", { reconciliation: id, directories: props.directories }, () =>
-            discoverPluginTargets(props.directories),
-          )
+          await trace("discover", { reconciliation: id, directories: scanned }, () => discoverPluginTargets(scanned))
         ).map((entry) => ({
           entry,
           install: true,
@@ -562,6 +570,23 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
   // Object.keys tracks the store's keys node only: refcount changes on an
   // already-mounted path (a second tab's composer) skip re-resolution.
   const resolved = createMemo(() => resolveSlots({ paths: new Set(Object.keys(mounted)), claims: claims() }))
+  // Project-local plugins follow the process into another session's folder. Unchanged directories skip the
+  // reconcile, and reconcile itself only restarts plugins whose generation differs.
+  createEffect(
+    on(
+      processDirectory,
+      (cwd) =>
+        void props
+          .resolveDirectories(cwd)
+          .then((next) => {
+            if (cwd !== processDirectory() || isDeepEqual(next, directories())) return
+            setDirectories(next)
+            return enqueue(reconcile)
+          })
+          .catch((error) => log.warn("plugin directories failed", { cwd, error: errorMessage(error) })),
+      { defer: true },
+    ),
+  )
   createEffect(
     on(
       () => JSON.stringify([serverLoaded(), serverTuiPlugins(), config.data.plugins ?? []]),

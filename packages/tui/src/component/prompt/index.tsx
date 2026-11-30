@@ -72,6 +72,7 @@ import { useWorkingDirectoryActions } from "../../ui/working-directory-actions"
 import { truncateFilePath } from "../../ui/file-path"
 import { PromptMetadataRow } from "./metadata"
 import { limitLabel, useUsageLimits } from "../usage"
+import { processDirectory } from "../../util/process-directory"
 
 export type PromptProps = {
   sessionID?: string
@@ -591,7 +592,7 @@ export function Prompt(props: PromptProps) {
             cwd:
               (data.location.info()?.project.directory === "/" ? undefined : data.location.info()?.project.directory) ||
               data.location.default().directory ||
-              paths.cwd,
+              processDirectory(),
           }).catch((error) => {
             toast.show({ title: "Failed to open editor", message: errorMessage(error), variant: "error" })
           })

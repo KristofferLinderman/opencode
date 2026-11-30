@@ -4,6 +4,7 @@ import { createStore } from "solid-js/store"
 import { createSimpleContext } from "../context/helper"
 import { useTuiPaths } from "../context/runtime"
 import { appendText, readText, writeText } from "../util/persistence"
+import { processDirectory } from "../util/process-directory"
 
 type FrecencyEntry = { path: string; frequency: number; lastOpen: number }
 
@@ -55,7 +56,7 @@ export const { use: useFrecency, provider: FrecencyProvider } = createSimpleCont
     const [store, setStore] = createStore({ data: {} as Record<string, { frequency: number; lastOpen: number }> })
 
     function updateFrecency(filePath: string) {
-      const absolutePath = path.resolve(paths.cwd, filePath)
+      const absolutePath = path.resolve(processDirectory(), filePath)
       const newEntry = { frequency: (store.data[absolutePath]?.frequency || 0) + 1, lastOpen: Date.now() }
       setStore("data", absolutePath, newEntry)
       appendText(frecencyPath, JSON.stringify({ path: absolutePath, ...newEntry }) + "\n").catch(() => {})
@@ -72,7 +73,7 @@ export const { use: useFrecency, provider: FrecencyProvider } = createSimpleCont
     }
 
     return {
-      getFrecency: (filePath: string) => calculateFrecency(store.data[path.resolve(paths.cwd, filePath)]),
+      getFrecency: (filePath: string) => calculateFrecency(store.data[path.resolve(processDirectory(), filePath)]),
       updateFrecency,
       data: () => store.data,
     }
