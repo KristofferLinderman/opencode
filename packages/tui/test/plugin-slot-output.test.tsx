@@ -1,3 +1,4 @@
+import { TextareaRenderable } from "@opentui/core"
 import { expect, test } from "bun:test"
 import { createAppFixture } from "./fixture/app"
 import { copyPlugin } from "./fixture/fixture"
@@ -16,8 +17,13 @@ test("a dialog that throws while rendering closes instead of crashing the app", 
   await using plugin = await copyPlugin("dialog-throw")
   await using setup = await createAppFixture({ config: { animations: false, plugins: [plugin.directory] } })
   await setup.ready
-  await setup.waitForFrame((frame) => frame.includes("fixture.dialog-throw crashed in dialog"))
-  // The broken dialog is closed, so focus is back in the prompt.
+  // The broken dialog is closed, so focus returns to the prompt, but after the crash toast draws. Keys typed before
+  // that are dropped, so wait for the focus too.
+  await setup.waitForFrame(
+    (frame) =>
+      frame.includes("fixture.dialog-throw crashed in dialog") &&
+      setup.renderer.currentFocusedRenderable instanceof TextareaRenderable,
+  )
   await setup.mockInput.typeText("still usable")
   await setup.waitForFrame((frame) => frame.includes("still usable"))
 })
