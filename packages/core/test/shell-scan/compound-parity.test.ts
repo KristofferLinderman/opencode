@@ -104,8 +104,13 @@ describe("Zsh parenthesized loop acceptance", () => {
 describe("real-shell compound syntax", () => {
   for (const shell of ["bash", "zsh"]) {
     const executable = Bun.which(shell)
+    // macOS ships bash 3.2, which cannot parse a `case` inside `$(...)`. CI runs bash 5.
+    const legacy =
+      shell === "bash" &&
+      !!executable &&
+      Number(Bun.spawnSync([executable, "-c", "echo ${BASH_VERSINFO[0]}"]).stdout.toString()) < 4
     test
-      .skipIf(!executable)
+      .skipIf(!executable || legacy)
       .each([
         ...bodies.map((body) => `probe() ${body}; probe`),
         ...bodies.map((body) => `printf '%s' "$(probe() ${body}; probe)"`),

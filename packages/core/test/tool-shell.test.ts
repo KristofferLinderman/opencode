@@ -660,7 +660,12 @@ describe("ShellTool scanner permissions", () => {
 })
 
 describe("ShellTool conditional process substitution", () => {
-  const test = isWindows || !Bun.which("bash") ? permissionIt.live.skip : permissionIt.live
+  const bash = Bun.which("bash")
+  // macOS ships bash 3.2, where `wait "$!"` cannot wait for a process substitution; this needs bash 4.4 or later.
+  const legacy =
+    !!bash &&
+    Number(Bun.spawnSync([bash, "-c", "echo $((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))"]).stdout.toString()) < 404
+  const test = isWindows || !bash || legacy ? permissionIt.live.skip : permissionIt.live
   test("a nested deny prevents the substitution from running", () =>
     withScanner(
       (registry, directory) =>

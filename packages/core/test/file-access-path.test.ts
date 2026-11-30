@@ -314,9 +314,11 @@ describe("FileAccess.resolve", () => {
           absolute,
           resource: absolute.replaceAll("\\", "/"),
         })
+        // A file directly in the home folder asks for itself, not for every file in home.
         expect(target.externalDirectory).toMatchObject({
           directory: Global.Path.home,
-          resource: path.join(Global.Path.home, "*").replaceAll("\\", "/"),
+          resource: absolute.replaceAll("\\", "/"),
+          save: absolute.replaceAll("\\", "/"),
         })
       }).pipe(provide(directory)),
     ),
