@@ -1,5 +1,20 @@
 #!/bin/sh
 set -e
+# Read the pushed refs first: later commands could consume stdin. The test base is what the remote already has, or the
+# merge base with origin/dev for a new branch, so only packages this push changes are tested, as CI does.
+zero=0000000000000000000000000000000000000000
+base=""
+head=""
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue
+  head=$local_sha
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha" 2>/dev/null; then
+    base=$remote_sha
+  else
+    base=$(git merge-base "$local_sha" origin/dev)
+  fi
+  break
+done
 # Check if bun version matches package.json
 # keep in sync with packages/script/src/index.ts semver qualifier
 bun -e '
@@ -18,3 +33,6 @@ if (process.versions.bun !== expectedBunVersion) {
 }
 '
 bun run check
+if [ -n "$base" ]; then
+  TURBO_SCM_BASE=$base TURBO_SCM_HEAD=$head bun turbo test --affected
+fi

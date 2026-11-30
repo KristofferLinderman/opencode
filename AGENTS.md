@@ -192,6 +192,8 @@ const table = sqliteTable("session", {
 - Test actual implementation, do not duplicate logic into tests
 - Tests cannot run from repo root (guard: `do-not-run-tests-from-root`); run from package directories such as `packages/core`.
 - Before writing or changing tests, read the matching skill in `.opencode/skills`: `unit-tests` (bun test), `tui-tests` (OpenTUI renderer tests), `app-e2e-tests` (Playwright in `packages/app/e2e`) or `component-tests` (Playwright on stories, `packages/stories`). They cover what has made tests slow or flaky in CI.
+- The pre-push hook runs the affected packages' tests. Never bypass it (`--no-verify`). Fix every failure, including failures that predate the change; bisect against the last passing commit if needed, or stop and report to Kristoffer.
+- A test that fails only alongside other files is a leak (an undisposed renderer, timer, or shared state), not a flake. Find the file that leaks.
 
 ## Checks
 
