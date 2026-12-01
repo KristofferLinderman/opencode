@@ -8,7 +8,7 @@ import type { LocationRef } from "@opencode/client/promise"
 import { resolve } from "../config"
 import { loadRunProviders } from "./catalog.shared"
 import { resolveCurrentSession, sessionHistory } from "./session.shared"
-import type { MiniSettings, RunInput, RunPrompt, RunProvider, RunTuiConfig } from "./types"
+import type { RunInput, RunPrompt, RunProvider, RunTuiConfig } from "./types"
 import { pickVariant } from "./variant.shared"
 
 export type ModelInfo = {
@@ -84,15 +84,4 @@ export async function resolveRunTuiConfig(
     .catch(() => defaultRunTuiConfig(platform))
 }
 
-export function resolveMiniSettings(config?: { mini?: Partial<MiniSettings> }): MiniSettings {
-  return {
-    thinking: config?.mini?.thinking ?? "show",
-    tools: config?.mini?.tools ?? "hide",
-    shell_output: config?.mini?.shell_output ?? "hide",
-    turn_summary: config?.mini?.turn_summary ?? "show",
-    footer: config?.mini?.footer ?? "show",
-    splash: config?.mini?.splash ?? "show",
-    work_spinner: config?.mini?.work_spinner ?? "block-soft-slide",
-    mono: config?.mini?.mono ?? false,
-  }
-}
+export { resolveMiniSettings } from "../config/mini"

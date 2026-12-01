@@ -35,6 +35,7 @@ import { isMissingPath } from "../util/config-directories"
 import { createMarkdownRenderer } from "./markdown"
 import { useLog, type LogTags } from "../context/log"
 import { PluginSettings } from "./settings"
+import { pluginCatalogKey, pluginRow } from "../config/settings"
 import { processDirectory } from "../util/process-directory"
 
 export interface PackageSource {
@@ -634,8 +635,8 @@ export function PluginProvider(
   )
   onCleanup(client.event.on("plugin.updated", syncServerPlugins))
   onCleanup(client.event.on("server.connected", syncServerPlugins))
+  let disposing: Promise<void> | undefined
   onMount(() => {
-    let disposing: Promise<void> | undefined
     const dispose = () => {
       if (disposing) return disposing
       stopWatching()
@@ -659,6 +660,31 @@ export function PluginProvider(
     })
   })
 
+  const registeredSettings = createMemo(() =>
+    Object.entries(store.registrations).flatMap(([plugin, registration]) =>
+      registration.active ? Object.values(registration.settings).map((setting) => ({ plugin, setting })) : [],
+    ),
+  )
+  // Publish descriptors only: a graphical client never loads or runs a terminal plugin.
+  createEffect(
+    on(
+      () => [store.ready, processDirectory(), registeredSettings()] as const,
+      ([ready, cwd, items]) => {
+        if (!ready || disposing) return
+        const rows = items.map(({ plugin, setting }) => pluginRow(plugin, setting))
+        const [saved, write] = host.storage.store(pluginCatalogKey(cwd), {
+          initial: { available: false, rows: [] as typeof rows },
+        })
+        if (!saved.available || !isDeepEqual(saved.rows, rows)) {
+          void write((draft) => {
+            draft.available = true
+            draft.rows = rows
+          }).catch((error) => log.warn("plugin settings catalog write failed", { error: errorMessage(error) }))
+        }
+      },
+    ),
+  )
+
   return (
     <PluginContext.Provider
       value={{
@@ -674,12 +700,7 @@ export function PluginProvider(
         route: (id, name) => store.registrations[id]?.routes[name]?.render,
         slots: { register: registerSlot, resolved },
         markdown,
-        settings: () =>
-          Object.entries(store.registrations).flatMap(([plugin, registration]) =>
-            registration.active
-              ? Object.values(registration.settings).map((setting) => ({ plugin, setting }))
-              : [],
-          ),
+        settings: registeredSettings,
         // Manual dialog toggles join the same chain as reconciles so a
         // toggle mid-reload cannot mix registrations across generations.
         activate: (id) => enqueue(() => activate(id)),

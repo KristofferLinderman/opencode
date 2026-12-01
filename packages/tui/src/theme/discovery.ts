@@ -1,3 +1,5 @@
+import { allThemes, isThemeSource } from "./index"
+import { configDirectories } from "../util/config-directories"
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 
@@ -18,4 +20,11 @@ export async function discoverThemes(directories: string[]) {
     }
   }
   return result
+}
+
+export async function themeNames(config: string, directory: string) {
+  const files = await discoverThemes(configDirectories(config, directory))
+  return [
+    ...new Set([...Object.keys(allThemes()), ...Object.keys(files).filter((name) => isThemeSource(files[name]))]),
+  ].sort()
 }
