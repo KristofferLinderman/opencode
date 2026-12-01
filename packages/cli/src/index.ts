@@ -46,10 +46,13 @@ let terminated = false
 const args = process.argv.slice(2)
 const set = args.findIndex((arg, index) => arg === "service" && args[index + 1] === "set")
 const kept = set === -1 ? args.length : set + (args[set + 2] === "env" ? 4 : 3)
-const loggedArgs = args.map((arg, index) => (index < kept ? arg : "<redacted>"))
+const edit = args.findIndex((arg, index) => arg === "tui-settings" && args[index + 1] === "set")
+const visible = edit === -1 ? kept : Math.min(kept, edit + 2)
+const loggedArgs = args.map((arg, index) => (index < visible ? arg : "<redacted>"))
 
 const Handlers = Runtime.handlers(Commands, {
   $: () => import("./commands/handlers/default"),
+  "tui-settings": () => import("./commands/handlers/tui-settings"),
   upgrade: () => import("./commands/handlers/upgrade"),
   uninstall: () => import("./commands/handlers/uninstall"),
   acp: () => import("./commands/handlers/acp"),

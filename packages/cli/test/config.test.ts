@@ -134,6 +134,17 @@ test("reads the legacy tabs toggle without rewriting it", async () => {
 
   expect(config.tabs).toEqual({ mode: "off" })
   expect(await Bun.file(file).json()).toEqual({ tabs: { enabled: false }, animations: false })
+
+  await run(
+    directory.path,
+    Effect.gen(function* () {
+      const service = yield* Config.Service
+      yield* service.update((draft) => {
+        if (draft.tabs) delete draft.tabs.mode
+      })
+    }),
+  )
+  expect(await Bun.file(file).json()).toEqual({ tabs: {}, animations: false })
 })
 
 test("migrates tui and kv config into cli.json", async () => {

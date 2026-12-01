@@ -23,15 +23,18 @@ const decode = Schema.decodeUnknownOption(Info)
 const decodeRecord = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown))
 const empty: Info = {}
 
+export function inlineConfig() {
+  const text = process.env.OPENCODE_CLI_CONFIG_CONTENT
+  return text === undefined ? undefined : Option.getOrUndefined(decode(parseRecord(text)))
+}
+
 export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const global = yield* Global.Service
     const file = path.join(global.config, "cli.json")
-    const content = process.env.OPENCODE_CLI_CONFIG_CONTENT
-      ? Option.getOrUndefined(decode(parseRecord(process.env.OPENCODE_CLI_CONFIG_CONTENT)))
-      : undefined
+    const content = inlineConfig()
 
     const readJson = Effect.fnUntraced(function* () {
       const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => undefined))
@@ -40,10 +43,13 @@ export const layer = Layer.effect(
     })
 
     const write = Effect.fnUntraced(function* (text: string) {
-      const temp = file + ".tmp"
+      const destination = yield* fs
+        .realPath(file)
+        .pipe(Effect.catch((error) => (error.reason._tag === "NotFound" ? Effect.succeed(file) : Effect.fail(error))))
+      const temp = destination + ".tmp"
       yield* fs.makeDirectory(path.dirname(file), { recursive: true })
       yield* fs.writeFileString(temp, text, { mode: 0o600 })
-      yield* fs.rename(temp, file)
+      yield* fs.rename(temp, destination)
     })
 
     const migrate = ConfigMigration.run({ file, config: global.config, state: global.state }).pipe(
@@ -85,13 +91,24 @@ export const layer = Layer.effect(
         Effect.gen(function* () {
           const migration = yield* migrate
           if (migration?.cause) return yield* Effect.failCause(migration.cause)
-          const current = yield* load(migration?.info)
-          const next = produce(current, update)
-          const edits = changes(current, next)
-          if (!edits.length) return current
           const text = yield* fs
             .readFileString(file)
-            .pipe(Effect.orElseSucceed(() => JSON.stringify({ $schema: SchemaURL }, null, 2)))
+            .pipe(
+              Effect.catch((error) =>
+                error.reason._tag === "NotFound"
+                  ? Effect.succeed(JSON.stringify({ $schema: SchemaURL }, null, 2))
+                  : Effect.fail(error),
+              ),
+            )
+          const before = decode(parseRecord(text))
+          if (Option.isNone(before)) return yield* Effect.fail(new Error("Invalid CLI configuration: " + file))
+          const current = merge(before.value, content)
+          const next = yield* Effect.try(() => produce(current, update))
+          const edits = changes(current, next)
+          if (!edits.length) return current
+          // Resetting the modern mode must not resurrect its earlier boolean spelling.
+          if (before.value.tabs?.enabled !== undefined && next.tabs?.mode !== current.tabs?.mode)
+            edits.push({ path: ["tabs", "enabled"], value: undefined })
           const updated = edits.reduce(
             (text, edit) =>
               applyEdits(

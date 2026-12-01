@@ -91,6 +91,21 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
     prompt: Flag.String("prompt").pipe(Flag.withDescription("Prompt to use"), Flag.optional),
   },
   commands: [
+    Spec.make("tui-settings", {
+      description: "Read or edit terminal preferences without opening a session",
+      params: {
+        action: Argument.Literals("action", ["list", "set", "reset"]),
+        expected: Flag.String("expected").pipe(
+          Flag.withDescription("Reject an edit if the displayed revision changed"),
+          Flag.optional,
+        ),
+        path: Argument.String("path").pipe(
+          Argument.withDescription("JSON array of setting path segments"),
+          Argument.optional,
+        ),
+        value: Argument.String("value").pipe(Argument.withDescription("New value as JSON"), Argument.optional),
+      },
+    }),
     Spec.make("upgrade", {
       description: "Upgrade OpenCode to the latest or a specific version",
       aliases: ["update"],
