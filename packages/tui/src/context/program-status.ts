@@ -2,8 +2,8 @@ import type { ProgramStatus, ProgramStatusKind } from "@opentui/core"
 import { createHash } from "node:crypto"
 import { createEffect, onCleanup } from "solid-js"
 
-export type PendingSession = { id: string; title?: string } & (
-  | { state: "blocked"; kind: ProgramStatusKind; message?: string }
+export type PendingSession = { id: string; title?: string; message?: string } & (
+  | { state: "blocked"; kind: ProgramStatusKind }
   | { state: "working" }
 )
 
@@ -69,9 +69,9 @@ function root(sessions: PendingSession[]): ProgramStatus {
 }
 
 function record(session: PendingSession, id?: string): ProgramStatus {
-  const title = clip(session.title, 192)
-  if (session.state === "working") return { state: "working", id, app: APP, title }
-  return { state: "blocked", kind: session.kind, id, app: APP, title, message: clip(session.message, 2048) }
+  const fields = { id, app: APP, title: clip(session.title, 192), message: clip(session.message, 2048) }
+  if (session.state === "working") return { state: "working", ...fields }
+  return { state: "blocked", kind: session.kind, ...fields }
 }
 
 // Record IDs must be 1-32 bytes of [A-Za-z0-9_.+-], but Session IDs only need a "ses" prefix.

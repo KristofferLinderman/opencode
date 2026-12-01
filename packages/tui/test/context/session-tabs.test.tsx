@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 import type { OpenCodeEvent } from "@opencode/client"
 import { testRender } from "@opentui/solid"
 import { mkdirSync, watch } from "fs"
@@ -186,6 +186,7 @@ async function renderSessionTabs(
 
   await wait(() => client.connection.status() === "connected")
   return {
+    renderer: app.renderer,
     tabs,
     route,
     data,
@@ -228,6 +229,39 @@ function admitted(sessionID: string, inboxID: string): OpenCodeEvent {
     },
   }
 }
+
+test("reports an idle session as working until its last background job finishes", async () => {
+  const setup = await renderSessionTabs("ses_parent", {
+    persisted: ["ses_parent"],
+    sessionParents: { ses_child: "ses_parent" },
+  })
+  const report = spyOn(setup.renderer, "setProgramStatus").mockReturnValue(true)
+  const update = (id: string, sessionID: string, status: "running" | "completed") =>
+    setup.emit({
+      type: "experimental.job.updated",
+      id: `evt_${id}_${status}`,
+      created: 1,
+      data: { info: { kind: "codemode", id, sessionID, status, time: { started: 0 } } },
+    })
+  const root = () => report.mock.calls.map(([status]) => status).findLast((status) => !status.id)
+  const workingMessage = () => {
+    const status = root()
+    return status?.state === "working" ? status.message : undefined
+  }
+  try {
+    await wait(() => !!setup.data.session.get("ses_child"))
+    update("cm_1", "ses_parent", "running")
+    update("cm_2", "ses_child", "running")
+    await wait(() => workingMessage() === "2 background jobs running")
+    update("cm_1", "ses_parent", "completed")
+    await wait(() => workingMessage() === "1 background job running")
+    update("cm_2", "ses_child", "completed")
+    await wait(() => root()?.state === "idle")
+  } finally {
+    report.mockRestore()
+    await setup.destroy()
+  }
+})
 
 test("loads persisted tab metadata concurrently on connect", async () => {
   let release!: () => void

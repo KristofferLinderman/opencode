@@ -204,7 +204,16 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
               },
             ]
           if (session.busy) return [{ id: sessionID, title: title(sessionID), state: "working" }]
-          return []
+          const jobs = data.job.list(sessionID).length
+          if (!jobs) return []
+          return [
+            {
+              id: sessionID,
+              title: title(sessionID),
+              state: "working",
+              message: `${jobs} background ${jobs === 1 ? "job" : "jobs"} running`,
+            },
+          ]
         })
       },
     })
@@ -324,6 +333,7 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
             data.session.pending.sync(sessionID),
             data.session.permission.sync(sessionID),
             data.session.form.sync(sessionID),
+            data.job.sync(sessionID),
           ])
         }
       }, TAB_PREFETCH_DELAY)
