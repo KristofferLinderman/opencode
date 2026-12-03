@@ -1484,6 +1484,9 @@ describe("ShellTool", () => {
         withTempDir((tmp) =>
           Effect.gen(function* () {
             reset()
+            // The shell expands `~` from HOME, which the test preload points at a temp folder, and `pwd` prints it
+            // unresolved. Bun's os.homedir() ignores HOME on macOS.
+            const home = process.env.HOME ?? realpathSync(os.homedir())
             yield* Effect.promise(() => fs.mkdir(path.join(tmp.path, "one", "two"), { recursive: true }))
             yield* withSession(tmp.path, (registry) =>
               Effect.gen(function* () {
@@ -1491,7 +1494,7 @@ describe("ShellTool", () => {
                 yield* selection.transform((editor) => editor.configure(shell))
                 for (const [command, output] of [
                   ["echo $((1 + 1))", "2\n"],
-                  ["cd ~ && pwd", `${realpathSync(os.homedir())}\n`],
+                  ["cd ~ && pwd", `${home}\n`],
                   ["cd one&&cd two&&pwd", `${path.join(tmp.path, "one", "two")}\n`],
                 ]) {
                   const settled = yield* executeTool(registry, call({ command }, `call-parity-${command}`))
@@ -1502,7 +1505,7 @@ describe("ShellTool", () => {
               }),
             )
             expect(assertions.map((item) => item.action)).toEqual(["shell", "external_directory", "shell", "shell"])
-            expect(assertions[1]?.resources).toEqual([path.join(realpathSync(os.homedir()), "*")])
+            expect(assertions[1]?.resources).toEqual([path.join(home, "*")])
             expect(assertions[0]).toMatchObject({ resources: ["echo $((1 + 1))"], save: ["echo *"] })
             expect(assertions[2]).toMatchObject({ resources: ["pwd"], save: ["pwd *"] })
             expect(assertions[3]).toMatchObject({ resources: ["pwd"], save: ["pwd *"] })
