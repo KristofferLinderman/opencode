@@ -11,8 +11,10 @@ test("login is hidden from root help but has the same help as auth login", async
     run(["auth", "login", "--help"]),
   ])
 
-  expect(root.help).toMatch(/^\s+auth\s/m)
-  expect(root.help).not.toMatch(/^\s+login\s/m)
+  // Help is colored when stdout is a terminal (e.g. a pre-push hook run from a shell).
+  const rootHelp = Bun.stripANSI(root.help)
+  expect(rootHelp).toMatch(/^\s+auth\s/m)
+  expect(rootHelp).not.toMatch(/^\s+login\s/m)
   expect(login.help).toContain("opencode login [flags] [<target>]")
   expect(sections(login.help)).toEqual(sections(auth.help))
 })
