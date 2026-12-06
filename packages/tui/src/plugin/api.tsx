@@ -17,6 +17,7 @@ import type {
   Context,
   Dialog,
   DialogSelectOptions,
+  InlineMathRenderer,
   Page,
   Setting,
   SettingValue,
@@ -66,6 +67,11 @@ export type RegisteredSlot = {
 
 const placements = ["prepend", "append", "before", "after", "replace"] as const satisfies readonly PlacementKind[]
 
+export type RegistryKind = "routes" | "slots" | "markdown" | "inlineMath" | "settings"
+
+/** The one name a plugin's inline math renderer registers under. */
+export const INLINE_MATH = "math"
+
 // The provider's registration store, narrowed to what a plugin context needs:
 // route/slot registration lands there, but ordering and lifecycle stay owned
 // by the provider.
@@ -75,11 +81,10 @@ export type Registry = {
   set(kind: "slots", name: string, claim: RegisteredSlot): void
   set(kind: "markdown", name: string, render: MarkdownCodeBlockRenderer): void
   set(kind: "settings", name: string, setting: Setting): void
+  set(kind: "inlineMath", name: typeof INLINE_MATH, render: InlineMathRenderer): void
   remove(kind: RegistryKind, name: string): void
   active(): boolean
 }
-
-type RegistryKind = "routes" | "slots" | "markdown" | "settings"
 
 // The host services a plugin context adapts. Collected once by the provider
 // (hooks must run during component setup) and shared by every activation.
@@ -212,6 +217,11 @@ export function createPluginContext(input: {
         }
         input.registry.set("markdown", name, render)
         return registration("markdown", name)
+      },
+      registerInlineMathRenderer(render) {
+        if (input.registry.has("inlineMath", INLINE_MATH)) throw new Error("Inline math renderer already registered")
+        input.registry.set("inlineMath", INLINE_MATH, render)
+        return registration("inlineMath", INLINE_MATH)
       },
     },
     keymap: {
