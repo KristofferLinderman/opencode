@@ -199,6 +199,7 @@ export function createAutoTabSections(input: {
         (value, index): TabStripSection => ({
           key: value.key,
           tabs: value.tabs,
+          allTabs: value.allTabs,
           header: headerByKey().get(value.key),
           hideAvatars: value.kind === "project",
           separator: index > 0 && value.kind === "other",
