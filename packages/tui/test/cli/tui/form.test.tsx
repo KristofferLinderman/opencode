@@ -830,6 +830,32 @@ test("space activates the custom multiselect option", async () => {
   }
 })
 
+test("renders Markdown in a question's text", async () => {
+  await using tmp = await tmpdir()
+  const prompt = await mountForm(
+    tmp.path,
+    80,
+    [
+      {
+        key: "q0",
+        type: "string",
+        description: "Pick **one** with `a key`",
+        options: [{ value: "staging", label: "Staging" }],
+      },
+    ],
+    20,
+    undefined,
+    undefined,
+    { kind: "question" },
+  )
+  try {
+    await prompt.app.waitForFrame((frame) => frame.includes("Pick one with a key"))
+    expect(prompt.app.captureCharFrame()).not.toContain("**")
+  } finally {
+    prompt.app.renderer.destroy()
+  }
+})
+
 test("space does not select a single-choice option", async () => {
   await using tmp = await tmpdir()
   const prompt = await mountForm(tmp.path, 80, [

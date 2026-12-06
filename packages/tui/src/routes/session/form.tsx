@@ -10,7 +10,7 @@ import {
   type TextareaRenderable,
 } from "@opentui/core"
 import { openUrl } from "@opencode/util/open"
-import { useTheme } from "../../context/theme"
+import { useTheme, useThemes } from "../../context/theme"
 import type { FormAnswer, FormField, FormValue } from "@opencode/client"
 import { useData, type FormWithLocation } from "../../context/data"
 import { useClipboard } from "../../context/clipboard"
@@ -66,6 +66,7 @@ const drafts = new Map<string, FormDraft>()
 export function FormPrompt(props: { form: FormWithLocation }) {
   const data = useData()
   const theme = useTheme()
+  const { currentSyntax: syntax } = useThemes()
   const renderer = useRenderer()
   const dimensions = useTerminalDimensions()
   const dialog = useDialog()
@@ -958,7 +959,21 @@ export function FormPrompt(props: { form: FormWithLocation }) {
         <Show when={!confirm() && answerField()}>
           <box paddingLeft={1} gap={1}>
             <box>
-              <text fg={theme.text.base}>{answerField()!.description ?? formLabel(answerField()!)}</text>
+              <Show
+                when={answerField()!.description}
+                fallback={<text fg={theme.text.base}>{formLabel(answerField()!)}</text>}
+              >
+                {(description) => (
+                  <markdown
+                    syntaxStyle={syntax()}
+                    content={description()}
+                    conceal
+                    tableOptions={{ style: "grid", cellPaddingX: 1, borderColor: theme.border.base }}
+                    fg={theme.text.base}
+                    bg={theme.background.raised.base}
+                  />
+                )}
+              </Show>
             </box>
             <Show when={textual() ? answerField()!.key : undefined} keyed>
               <box paddingLeft={1}>
