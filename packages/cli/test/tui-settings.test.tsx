@@ -133,4 +133,5 @@ test("graphical clients list, edit and reset real terminal settings without open
   expect((await cli("set", key, '"divider"')).status).not.toBe(0)
   expect(await file.text()).toBe(broken)
   expect(await Bun.file(path.join(env.XDG_STATE_HOME, "opencode", "service-local.json")).exists()).toBe(false)
-})
+  // Seven cold CLI starts from source outgrow the 5s default on a loaded runner.
+}, 30_000)
