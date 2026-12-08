@@ -433,7 +433,9 @@ describe("localFiles", () => {
         await fs.writeFile(target, "old")
         await fs.chmod(target, 0o7755)
       })
-      expect((yield* Effect.promise(() => fs.stat(target))).mode & 0o7000).toBe(0o7000)
+      // macOS drops setgid when the file's group isn't the user's, as under /private/tmp (group wheel).
+      const special = (yield* Effect.promise(() => fs.stat(target))).mode & 0o7000
+      expect(special & 0o5000).toBe(0o5000)
       yield* Environment.localFiles.writeStream!(target, Stream.make(new TextEncoder().encode("new")))
       const mode = (yield* Effect.promise(() => fs.stat(target))).mode
       expect(mode & 0o777).toBe(0o755)
