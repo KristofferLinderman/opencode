@@ -29,6 +29,8 @@ export type BuiltinSetting = {
   /** Shown below the list while the setting is selected, under the "new-designs" experiment. */
   description: string
   default: unknown
+  /** The default under the `rich_media` flag, when it differs. */
+  richMediaDefault?: unknown
   values?: readonly unknown[]
   labels?: readonly string[]
   step?: number
@@ -137,6 +139,7 @@ export const settings: BuiltinSetting[] = [
     path: ["session", "image_preview"],
     description: "Whether images are shown in the chat",
     default: false,
+    richMediaDefault: true,
     values: [false, true],
     labels: ["off", "on"],
     keywords: ["attachments", "images", "tool output"],
@@ -312,9 +315,20 @@ export const settings: BuiltinSetting[] = [
     path: ["prompt", "image_preview"],
     description: "Whether attached images are previewed in the prompt",
     default: false,
+    richMediaDefault: true,
     values: [false, true],
     labels: ["off", "on"],
     keywords: ["attachments", "clipboard", "images", "prompt"],
+  },
+  {
+    title: "Shortcut hints",
+    category: "Input",
+    path: ["prompt", "hints"],
+    description: "Whether agent and command shortcuts are shown under the prompt",
+    default: true,
+    values: [false, true],
+    labels: ["off", "on"],
+    keywords: ["footer hints", "keybind hints", "tab agents", "ctrl+p commands", "prompt"],
   },
   {
     title: "Leader timeout",

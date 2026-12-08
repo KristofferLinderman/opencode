@@ -1,6 +1,7 @@
 import { createMemo, createSignal, onMount, untrack } from "solid-js"
 import { isDeepEqual } from "remeda"
 import { ConfigScope, useConfig, useNewDesigns } from "../config"
+import { useRichMedia } from "../config/flag"
 import { useTheme, useThemes } from "../context/theme"
 import { useOptionalPlugin } from "../plugin/context"
 import { PluginSettings } from "../plugin/settings"
@@ -29,6 +30,7 @@ type Row = {
 export function DialogConfig(props: { current?: string }) {
   const config = useConfig()
   const newDesigns = useNewDesigns()
+  const richMedia = useRichMedia()
   const dialog = useDialog()
   const toast = useToast()
   const themes = useThemes()
@@ -53,7 +55,7 @@ export function DialogConfig(props: { current?: string }) {
     // The theme context resolves aliases and missing themes, so it names what is actually shown.
     if (setting.path.join(".") === "theme.name") return themes.selected
     if (setting.path.join(".") === "theme.mode") return themes.preference().mode ?? setting.default
-    return current ?? setting.default
+    return current ?? (richMedia() && "richMediaDefault" in setting ? setting.richMediaDefault : setting.default)
   }
   const pluginValue = (item: PluginSettings.PluginSetting) =>
     PluginSettings.read(config.data.plugin_settings?.[item.plugin], item.setting)

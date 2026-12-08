@@ -1,9 +1,15 @@
+import type { ConfigFlag } from "@opencode/schema/config/flag"
 export type Experiment = {
   id: string
   title: string
   description: string
   /** Whether the experiment is on when the config does not set it. */
   default?: boolean
+  /**
+   * The feature flag the entry switches, whose id is its key in the TUI config. A flag is on by default in local and
+   * dev builds, so the entry shows its resolved value rather than only the config's.
+   */
+  flag?: ConfigFlag.Key
 }
 
 // In-flight features anyone can opt into. Each entry is temporary: an
@@ -25,5 +31,11 @@ export const experiments: Experiment[] = [
     id: "session-find",
     title: "Find in session",
     description: "Search the open session's messages with /find or <leader>f",
+  },
+  {
+    id: "rich_media",
+    title: "Rich media",
+    description: "Inline video, a fullscreen media viewer and picture-in-picture",
+    flag: "rich_media",
   },
 ]

@@ -1,5 +1,7 @@
 import { createMemo, createSignal } from "solid-js"
 import { useConfig, useNewDesigns } from "../config"
+import { flagEnabled, flagState } from "../config/flag"
+import { useTuiApp } from "../context/runtime"
 import { DIALOG_LIST_INSET } from "../ui/dialog"
 import { DialogSelect } from "../ui/dialog-select"
 import { useTheme } from "../context/theme"
@@ -11,6 +13,7 @@ export { experiments }
 
 export function DialogExperiments() {
   const config = useConfig()
+  const app = useTuiApp()
   const newDesigns = useNewDesigns()
   const theme = useTheme()
   const toast = useToast()
@@ -18,7 +21,9 @@ export function DialogExperiments() {
   const [saving, setSaving] = createSignal(false)
 
   const enabled = (experiment: Experiment) =>
-    (config.data.experimental?.[experiment.id] ?? experiment.default ?? false) === true
+    experiment.flag
+      ? flagEnabled(experiment.flag, config.data.experimental, app.channel)
+      : (config.data.experimental?.[experiment.id] ?? experiment.default ?? false) === true
 
   const options = createMemo(() =>
     experiments.map((experiment) => ({
@@ -33,6 +38,11 @@ export function DialogExperiments() {
   async function change(experiment = selected()) {
     if (saving()) return
     if (!experiment) return
+    if (experiment.flag && flagState(experiment.flag, config.data.experimental, app.channel).source === "env")
+      return toast.show({
+        message: `OPENCODE_FLAGS sets ${experiment.title}, so this setting cannot change it`,
+        variant: "warning",
+      })
     const next = !enabled(experiment)
     setSaving(true)
     await config
