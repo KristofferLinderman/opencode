@@ -18,9 +18,7 @@ type Ended = {
 // without its reason in the desktop log, with two lines, or with its address in one, fails here; so does an upgrade
 // that changes which signals a crash raises. Chromium reports a stalled page only without a debugger and after 15 s,
 // so the stall lines are covered in page-log.test.ts.
-// On macOS, Electron reports a forced renderer crash as "killed" rather than "crashed", so this runs on Linux and
-// Windows only.
-test.skipIf(process.platform === "darwin")(
+test(
   "a page whose process ends is logged once with Electron's reason and exit code and its origin only, and the agent hears the reason",
   async () => {
     const result: { origin: string; refused: string; lines: Line[]; crashed: Ended; killed: Ended; child: string; gone: string[]; platform: string } = JSON.parse(
