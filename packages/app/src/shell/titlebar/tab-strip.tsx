@@ -399,7 +399,6 @@ function createSessionTabTracker(input: {
  */
 export function createSessionRowNavigation(input: {
   keys: () => string[]
-  cycleKeys?: () => string[]
   current: () => string | undefined
   unread: (key: string) => boolean
   /** `reveal` asks to scroll the picked row into view. */
@@ -409,7 +408,7 @@ export function createSessionRowNavigation(input: {
   const language = useLanguage()
 
   const selectAdjacent = (offset: -1 | 1, include?: (key: string) => boolean) => {
-    const key = adjacentTabKey((input.cycleKeys ?? input.keys)(), input.current(), offset, include)
+    const key = adjacentTabKey(input.keys(), input.current(), offset, include)
 
     if (key) input.navigate(key, false)
   }
@@ -644,8 +643,6 @@ export type TabStripSection = {
   key: string
   /** Open tabs shown in this section, in display order. */
   tabs: Tab[]
-  /** Full section order when some rows are collapsed. */
-  allTabs?: Tab[]
   header?: JSX.Element
   footer?: JSX.Element
   /** The header already names the project, so session tabs leave out their project avatar. */
@@ -918,13 +915,6 @@ export function TitlebarTabStrip(props: {
 
   const hints = createSessionRowNavigation({
     keys: () => [...leadingKeys(), ...visibleTabIds()],
-    cycleKeys: () => [
-      ...leadingKeys(),
-      ...(sections()
-        ?.flatMap((section) => section.allTabs ?? section.tabs)
-        .filter((tab) => tab.type === "draft" || !!views().get(tabKey(tab))?.visible)
-        .map(tabKey) ?? visibleTabIds()),
-    ],
     current: () => (props.currentTab ? tabKey(props.currentTab) : undefined),
     unread: (key) => unread(key) || (leadingKeys().includes(key) && !!leading()?.unread(key)),
     navigate: (key, reveal) => {
