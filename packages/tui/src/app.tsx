@@ -35,6 +35,7 @@ import {
   batch,
   getOwner,
   Show,
+  on,
 } from "solid-js"
 import {
   TuiLifecycleProvider,
@@ -115,11 +116,12 @@ import { StorageProvider, useStorage } from "./context/storage"
 import { SessionTerminalsProvider } from "./context/session-terminals"
 import { ClientMcp } from "./context/client-mcp"
 import { PanelProvider, usePanel } from "./context/panel"
-import { MediaHost, MediaProvider } from "./context/media"
+import { MediaHost, MediaProvider, useMedia } from "./context/media"
 import { SessionFrame } from "./component/session-frame"
 import { createTuiClipboard } from "./clipboard"
 
-const appGlobalBindingCommands = ["session.list", "session.new", "open.menu", "terminal.suspend"] as const
+// Stopped while the media viewer is open: it shows one session's media, over that session.
+const appGlobalBindingCommands = ["session.list", "session.new", "open.menu"] as const
 
 const sessionTabBindingCommands = [
   "session.tab.next",
@@ -535,6 +537,7 @@ function App(props: { rebuild?: TuiInput["rebuild"]; relaunch: (sessionID?: stri
   onCleanup(dialog.provideContexts(getOwner()))
   const local = useLocal()
   const sessionTabs = useSessionTabs()
+  const media = useMedia()
   const panels = usePanel()
   const keymap = Keymap.use()
   const event = useEvent()
@@ -1416,20 +1419,35 @@ function App(props: { rebuild?: TuiInput["rebuild"]; relaunch: (sessionID?: stri
 
   Keymap.createLayer(() => ({
     mode: "global",
+    bindings: ["terminal.suspend"],
+  }))
+
+  Keymap.createLayer(() => ({
+    mode: "global",
+    enabled: () => !media.viewer(),
     bindings: appGlobalBindingCommands,
   }))
 
   Keymap.createLayer(() => ({
     mode: "global",
-    enabled: sessionTabs.enabled,
+    enabled: () => sessionTabs.enabled() && !media.viewer(),
     bindings: sessionTabBindingCommands,
   }))
 
   Keymap.createLayer(() => ({
     mode: "global",
-    enabled: () => !sessionTabs.enabled(),
+    enabled: () => !sessionTabs.enabled() && !media.viewer(),
     bindings: pinnedSessionBindingCommands,
   }))
+
+  // A route change, however it comes, closes the viewer over the session it left.
+  createEffect(
+    on(
+      () => (route.data.type === "session" ? route.data.sessionID : route.data.type),
+      () => media.closeViewer(),
+      { defer: true },
+    ),
+  )
 
   Keymap.createLayer(() => ({
     enabled: () => {

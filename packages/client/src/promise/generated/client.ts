@@ -168,6 +168,10 @@ import type {
   ExperimentalMcpConnectOutput,
   ExperimentalMcpDisconnectInput,
   ExperimentalMcpDisconnectOutput,
+  ExperimentalMcpAppResourceInput,
+  ExperimentalMcpAppResourceOutput,
+  ExperimentalMcpAppCallInput,
+  ExperimentalMcpAppCallOutput,
   ExperimentalMcpClientTokenInput,
   ExperimentalMcpClientTokenOutput,
   CredentialListOutput,
@@ -1456,6 +1460,34 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ),
+        app: {
+          resource: (input: ExperimentalMcpAppResourceInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalMcpAppResourceOutput>(
+              {
+                method: "POST",
+                path: `/api/experimental/mcp/${encodeURIComponent(input.server)}/app/resource`,
+                query: { location: input["location"] },
+                body: { sessionID: input["sessionID"], uri: input["uri"] },
+                successStatus: 200,
+                declaredStatuses: [400, 401, 403, 404],
+                empty: false,
+              },
+              requestOptions,
+            ),
+          call: (input: ExperimentalMcpAppCallInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalMcpAppCallOutput>(
+              {
+                method: "POST",
+                path: `/api/experimental/mcp/${encodeURIComponent(input.server)}/app/call`,
+                query: { location: input["location"] },
+                body: { sessionID: input["sessionID"], name: input["name"], arguments: input["arguments"] },
+                successStatus: 200,
+                declaredStatuses: [400, 401, 403, 404],
+                empty: false,
+              },
+              requestOptions,
+            ),
+        },
         client: {
           token: (input: ExperimentalMcpClientTokenInput, requestOptions?: RequestOptions) =>
             request<ExperimentalMcpClientTokenOutput>(
@@ -2295,7 +2327,7 @@ export function make(options: ClientOptions) {
             {
               method: "PATCH",
               path: `/api/experimental/config`,
-              body: { shell: input?.["shell"], agents: input?.["agents"] },
+              body: { shell: input?.["shell"], agents: input?.["agents"], experimental: input?.["experimental"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
               empty: true,
