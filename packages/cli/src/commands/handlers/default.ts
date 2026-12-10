@@ -14,6 +14,7 @@ import { Env } from "../../env"
 import { Service } from "@opencode/client/effect/service"
 import { OpenCode } from "@opencode/client/promise"
 import { findSession } from "../../session-target"
+import { programResume } from "../../program-resume"
 import { errorMessage } from "../../util/error"
 import { forkCanRebuild, forkRebuild, forkRebuildAverageSeconds, forkUpdatePrompt } from "../../services/fork-update"
 
@@ -73,6 +74,9 @@ export default Runtime.handler(Commands, (input) =>
           findSession(OpenCode.make({ baseUrl: server.endpoint.url, headers: Service.headers(server.endpoint) }), session),
         catch: (cause) => new Error(errorMessage(cause)),
       })) !== undefined
+    if (input.requireSession && !sessionExists) {
+      return yield* Effect.fail(new Error(session ? `OpenCode session ${session} no longer exists.` : "--require-session needs --session."))
+    }
     const updater = yield* Updater.Service
     let installing: string | undefined
     let latest: Updater.RunResult | undefined
@@ -164,6 +168,7 @@ export default Runtime.handler(Commands, (input) =>
       },
       environment: requestedServer === undefined ? Env.session() : undefined,
       terminalHandoff: () => preflight.finish(),
+      programResume: requestedServer === undefined ? programResume(input.standalone) : undefined,
       log: (level, message, tags) => {
         const effect =
           level === "debug"

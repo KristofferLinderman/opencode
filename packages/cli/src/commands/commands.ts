@@ -89,6 +89,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       Flag.withDescription("Session ID to continue, or to create if it does not exist"),
       Flag.optional,
     ),
+    requireSession: Flag.Boolean("require-session").pipe(
+      Flag.withDescription("Require an existing session when reopening a terminal"),
+      Flag.withDefault(false),
+    ),
     prompt: Flag.String("prompt").pipe(Flag.withAlias("p"), Flag.withDescription("Prompt to use"), Flag.optional),
   },
   commands: [

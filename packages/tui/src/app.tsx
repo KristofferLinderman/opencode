@@ -207,6 +207,7 @@ export type TuiInput = {
   rebuild?: { run: () => Promise<void>; averageSeconds: number }
   packages: PackageSource
   environment?: Readonly<Record<string, string>>
+  programResume?: (session: string | undefined, directory?: string) => void
   terminalHandoff?: () => Promise<
     | {
         readonly renderer: CliRenderer
@@ -460,6 +461,7 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                                                                                 >
                                                                                   <App
                                                                                     rebuild={input.rebuild}
+                                                                                    programResume={input.programResume}
                                                                                     relaunch={(sessionID) => {
                                                                                       if (renderer.isDestroyed) return
                                                                                       exit.relaunch = { sessionID }
@@ -521,7 +523,11 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
   })
 })
 
-function App(props: { rebuild?: TuiInput["rebuild"]; relaunch: (sessionID?: string) => void }) {
+function App(props: {
+  rebuild?: TuiInput["rebuild"]
+  programResume?: TuiInput["programResume"]
+  relaunch: (sessionID?: string) => void
+}) {
   const app = useTuiApp()
   const startup = useTuiStartup()
   const config = useConfig()
@@ -714,6 +720,12 @@ function App(props: { rebuild?: TuiInput["rebuild"]; relaunch: (sessionID?: stri
   })
 
   let active: { id: string; title?: string } | undefined
+  createEffect(() => {
+    if (route.data.type === "home") props.programResume?.(undefined)
+    if (route.data.type !== "session") return
+    const session = data.session.get(route.data.sessionID)
+    if (session) props.programResume?.(session.id, session.location.directory)
+  })
   // Update terminal window title based on current route and session
   createEffect(() => {
     const session = route.data.type === "session" ? data.session.get(route.data.sessionID) : undefined
@@ -1287,7 +1299,10 @@ function App(props: { rebuild?: TuiInput["rebuild"]; relaunch: (sessionID?: stri
         name: "app.exit",
         title: "Exit the app",
         slash: { name: "exit", aliases: ["quit", "q"] },
-        run: () => exit(),
+        run: () => {
+          props.programResume?.(undefined)
+          exit()
+        },
         category: "System",
       },
       {
