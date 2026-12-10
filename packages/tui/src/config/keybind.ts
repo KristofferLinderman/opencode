@@ -175,6 +175,8 @@ export const Definitions = {
   "usage.show": keybind("none", "View usage limits"),
   "provider.connect": keybind("none", "Connect integration"),
   "agent.list": keybind("<leader>a", "List agents"),
+  "agent.roles": keybind("none", "Set the model each agent runs on"),
+  "roles.dialog.reset": keybind("ctrl+d", "Reset agent model to default"),
   "agent.cycle": keybind("shift+tab", "Next agent"),
   "agent.cycle.reverse": keybind("none", "Previous agent"),
   "variant.cycle": keybind("ctrl+t", "Cycle model variants"),

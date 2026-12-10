@@ -70,9 +70,12 @@ export function DialogModel(props: { integrationID?: string }) {
   )
 }
 
-function DialogConnectedModels(props: {
+export function DialogConnectedModels(props: {
   // Lists only the models of this integration's providers, such as OpenCode's workspace and OpenCode Go.
   integrationID?: string
+  // Overrides for pickers that choose a model for something other than the current session, such as an agent role.
+  title?: string
+  current?: { providerID: string; modelID: string }
   onSelect: (providerID: string, modelID: string) => void
   onConnect: () => void
 }) {
@@ -212,6 +215,7 @@ function DialogConnectedModels(props: {
 
   const title = createMemo(
     () =>
+      props.title ||
       (props.integrationID &&
         data.location.integration.list(location.ref)?.find((item) => item.id === props.integrationID)?.name) ||
       "Select model",
@@ -247,7 +251,7 @@ function DialogConnectedModels(props: {
       flat={true}
       skipFilter={true}
       title={title()}
-      current={local.model.current()}
+      current={props.current ?? local.model.current()}
     />
   )
 }

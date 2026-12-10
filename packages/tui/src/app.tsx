@@ -78,6 +78,7 @@ import { claim } from "./util/highlights"
 import { DialogThemeList } from "./component/dialog-theme-list"
 import { DialogHelp } from "./ui/dialog-help"
 import { DialogAgent } from "./component/dialog-agent"
+import { DialogRoles } from "./component/dialog-roles"
 import { DialogSessionList } from "./component/dialog-session-list"
 import { DialogOpen, DialogOpenKey, moveOpenSession } from "./component/dialog-open"
 import { SessionTabs } from "./component/session-tabs"
@@ -162,6 +163,7 @@ const appBindingCommands = [
   "model.cycle_favorite",
   "model.cycle_favorite_reverse",
   "agent.list",
+  "agent.roles",
   "mcp.list",
   "usage.show",
   "agent.cycle",
@@ -1046,6 +1048,15 @@ function App(props: {
         slash: { name: "agents" },
         run: () => {
           dialog.replace(() => <DialogAgent />)
+        },
+      },
+      {
+        name: "agent.roles",
+        title: "Agent models",
+        category: "Agent",
+        slash: { name: "roles" },
+        run: () => {
+          dialog.replace(() => <DialogRoles />)
         },
       },
       {
