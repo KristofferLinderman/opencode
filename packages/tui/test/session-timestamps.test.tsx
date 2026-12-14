@@ -44,6 +44,7 @@ for (const width of [100, 44]) {
         height: 40,
         config: {
           animations: false,
+          terminal: { copy: "manual" },
           tabs: { mode: "off" },
           session: { sidebar: "hide", timestamps: layout },
           keybinds: { "opencode.settings": "f6" },
@@ -114,6 +115,11 @@ for (const width of [100, 44]) {
             await setup.mockMouse.moveTo(hoverColumn, row)
             await setup.renderOnce()
             expect(setup.captureCharFrame().split("\n")[row]).toContain(Locale.time(time))
+            const start = lines[row].indexOf(text)
+            await setup.mockMouse.moveTo(start, row)
+            await setup.mockMouse.drag(start, row, start + 2, row)
+            expect(setup.renderer.getSelection()?.getSelectedText()).toBe("Old")
+            setup.renderer.clearSelection()
             await setup.mockMouse.moveTo(0, 0)
             await setup.waitForFrame((frame) => !frame.includes(Locale.time(time)))
           }

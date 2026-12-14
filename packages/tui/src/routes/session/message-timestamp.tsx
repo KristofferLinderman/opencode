@@ -11,12 +11,17 @@ export const HoverTimestamp = (props: { time: number; top?: number }) => {
   const { mode } = useThemes()
 
   return (
-    <box position="absolute" top={props.top ?? 0} left={0} right={0} zIndex={1} alignItems="center">
-      <box paddingX={1} backgroundColor={mode() === "dark" ? theme.background.raised.high : theme.text.base}>
-        <text fg={mode() === "dark" ? theme.text.base : theme.background.base} wrapMode="none">
-          {Locale.time(props.time)}
-        </text>
-      </box>
+    <box
+      position="absolute"
+      top={props.top ?? 0}
+      alignSelf="center"
+      zIndex={1}
+      paddingX={1}
+      backgroundColor={mode() === "dark" ? theme.background.raised.high : theme.text.base}
+    >
+      <text fg={mode() === "dark" ? theme.text.base : theme.background.base} wrapMode="none">
+        {Locale.time(props.time)}
+      </text>
     </box>
   )
 }
