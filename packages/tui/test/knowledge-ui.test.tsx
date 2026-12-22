@@ -95,6 +95,8 @@ function fixture(root?: string) {
 test("selection reply quotes only the selected assistant text", async () => {
   await using app = await fixture()
   await waitForHighlightedFrame(app, (f) => f.includes("Choose alpha instead"))
+  // Rows can still shift after the text paints, which would move the drag target.
+  await app.waitForVisualIdle({ quietFrames: 3 })
   const lines = app.captureCharFrame().split("\n")
   const y = lines.findIndex((l) => l.includes("Choose alpha"))
   const x = lines[y].indexOf("alpha")
@@ -110,6 +112,8 @@ test("selection reply quotes only the selected assistant text", async () => {
 test("typing clears the reply shortcut before the next character", async () => {
   await using app = await fixture()
   await waitForHighlightedFrame(app, (f) => f.includes("Choose alpha instead"))
+  // Rows can still shift after the text paints, which would move the drag target.
+  await app.waitForVisualIdle({ quietFrames: 3 })
   const lines = app.captureCharFrame().split("\n")
   const y = lines.findIndex((l) => l.includes("Choose alpha"))
   const x = lines[y].indexOf("alpha")
@@ -146,6 +150,8 @@ test("inspect request and return to session", async () => {
 test("mouse reply uses the selection before pointer focus clears it", async () => {
   await using app = await fixture()
   await waitForHighlightedFrame(app, (f) => f.includes("Choose alpha instead"))
+  // Rows can still shift after the text paints, which would move the drag target.
+  await app.waitForVisualIdle({ quietFrames: 3 })
   const lines = app.captureCharFrame().split("\n")
   const y = lines.findIndex((l) => l.includes("Choose alpha"))
   const x = lines[y].indexOf("alpha")
