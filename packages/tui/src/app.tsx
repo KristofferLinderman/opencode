@@ -79,6 +79,7 @@ import { claim } from "./util/highlights"
 import { DialogThemeList } from "./component/dialog-theme-list"
 import { DialogHelp } from "./ui/dialog-help"
 import { DialogAgent } from "./component/dialog-agent"
+import { Memories } from "./component/knowledge/memories"
 import { DialogRoles } from "./component/dialog-roles"
 import { DialogSessionList } from "./component/dialog-session-list"
 import { DialogOpen, DialogOpenKey, moveOpenSession } from "./component/dialog-open"
@@ -1077,6 +1078,13 @@ function App(props: {
         run: () => {
           dialog.replace(() => <DialogAgent />)
         },
+      },
+      {
+        name: "memory.list",
+        title: "Manage memories",
+        category: "Agent",
+        slash: { name: "memories" },
+        run: () => dialog.replace(() => <Memories />, undefined, { size: "full" }),
       },
       {
         name: "agent.roles",

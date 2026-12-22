@@ -24,7 +24,7 @@ import { useClipboard } from "../context/clipboard"
 import { copyMode, useConfig, useNewDesigns } from "../config"
 import { copy, copyOnSelectRelease } from "../util/selection"
 
-export type DialogSize = "medium" | "large" | "xlarge"
+export type DialogSize = "full" | "medium" | "large" | "xlarge"
 
 export const DIALOG_INSET = 3
 // List rows reserve a 1-cell gutter for the ▌ bar / ● marker.
@@ -60,7 +60,7 @@ export function Dialog(
   // A tightly spaced dialog has no padding rows, so nothing is left over.
   const trailing = () => (dialog.tight ? 0 : 1)
   const topGap = () => {
-    const base = dialogTopGap(dimensions().height, props.centered)
+    const base = dialogTopGap(dimensions().height, props.size === "full" || props.centered)
     if (!props.fit) return base
     return Math.max(0, Math.min(base, dimensions().height - (contentHeight() - trailing())))
   }
@@ -115,8 +115,9 @@ export function Dialog(
             dismiss = false
             e.stopPropagation()
           }}
-          width={dialogWidth(props.size ?? "medium")}
-          maxWidth={dimensions().width - 2}
+          width={props.size === "full" ? dimensions().width : dialogWidth(props.size ?? "medium")}
+          height={props.size === "full" ? dimensions().height : undefined}
+          maxWidth={dimensions().width - (props.size === "full" ? 0 : 2)}
           backgroundColor={theme.background.base}
           paddingTop={dialog.tight ? 0 : 1}
         >
@@ -553,7 +554,7 @@ function init() {
     get key() {
       return store.stack.at(-1)?.key
     },
-    setSize(size: "medium" | "large" | "xlarge") {
+    setSize(size: DialogSize) {
       setStore("size", size)
     },
     setCentered(centered: boolean) {
