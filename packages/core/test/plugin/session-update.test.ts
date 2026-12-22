@@ -8,13 +8,15 @@ import { testEffect } from "../lib/effect"
 import { makePluginTestLayer, PluginTestLayer } from "./fixture"
 
 const it = testEffect(PluginTestLayer)
-const titled: string[] = []
+const titled: [string, string | undefined][] = []
 const withTitles = testEffect(
   makePluginTestLayer(undefined, undefined, [
     SessionTitle.node.replace(
       Layer.succeed(
         SessionTitle.Service,
-        SessionTitle.Service.of({ generate: (sessionID) => Effect.sync(() => void titled.push(sessionID)) }),
+        SessionTitle.Service.of({
+          generate: (sessionID, automatic) => Effect.sync(() => void titled.push([sessionID, automatic])),
+        }),
       ),
     ),
   ]),
@@ -56,6 +58,10 @@ withTitles.live("plugins generate a title explicitly, at the session's location"
     const session = yield* context.session.create({ title: "Named" })
 
     yield* context.session.title.generate({ sessionID: session.id })
-    expect(titled).toEqual([session.id])
+    yield* context.session.title.generate({ sessionID: session.id, automatic: "Named" })
+    expect(titled).toEqual([
+      [session.id, undefined],
+      [session.id, "Named"],
+    ])
   }),
 )

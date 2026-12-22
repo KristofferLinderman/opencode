@@ -184,6 +184,27 @@ beforeEach(() => {
   titleStream = successfulTitle
 })
 
+it.effect(
+  "automatic title context includes the preceding list, excludes old topics and ignores the new assistant output",
+  () =>
+    Effect.sync(() => {
+      const text = SessionTitle.automaticPrompt("Old topic", [
+        { role: "user", text: "unrelated" },
+        { role: "user", text: "x".repeat(3000) },
+        { role: "assistant", text: "1. Reply 2. Context inspector" },
+        { role: "assistant", text: "" },
+        { role: "user", text: "Implement 2" },
+        { role: "assistant", text: "work in progress" },
+      ])
+      expect(text).toContain("Context inspector")
+      expect(text).toContain("Implement 2")
+      expect(text).not.toContain("unrelated")
+      expect(text).not.toContain("work in progress")
+      const excerpt = JSON.parse(text ?? "{}")
+      expect(excerpt.previousUser.length + excerpt.previousReply.length + excerpt.latestUser.length).toBe(2000)
+    }),
+)
+
 const enableTitleAgent = Effect.gen(function* () {
   const agents = yield* Agent.Service
   yield* agents.transform((editor) => {
@@ -194,6 +215,56 @@ const enableTitleAgent = Effect.gen(function* () {
     })
   })
 })
+
+it.effect("automatic evaluation honors KEEP and never falls back to the primary model", () =>
+  Effect.gen(function* () {
+    yield* enableTitleAgent
+    const agents = yield* Agent.Service
+    yield* agents.transform((editor) =>
+      editor.update(Agent.ID.make("title"), (agent) => {
+        agent.model = Model.Ref.make({ id: Model.ID.make("title-small"), providerID: Provider.ID.make("test") })
+      }),
+    )
+    const id = Session.ID.make("ses_semantic_refresh")
+    yield* insertSession(id, "Initial topic")
+    yield* prompt(id, "Investigate")
+    const title = yield* SessionTitle.Service
+    const store = yield* SessionStore.Service
+    yield* title.generate(id, "Initial topic")
+    expect(selections).toHaveLength(0)
+    expect(requests).toHaveLength(0)
+    selectedPrimary = small
+    titleStream = () => Stream.make(StreamEvent.textDelta({ id: "result", text: "KEEP" }))
+    yield* title.generate(id, "Initial topic")
+    expect((yield* store.get(id))?.title).toBe("Initial topic")
+    titleStream = () => Stream.make(StreamEvent.textDelta({ id: "result", text: "New topic\nExtra explanation" }))
+    yield* title.generate(id, "Initial topic")
+    expect((yield* store.get(id))?.title).toBe("Initial topic")
+    titleStream = () => Stream.fail(providerRejected({ message: "unavailable" }))
+    yield* title.generate(id, "Initial topic")
+    titleStream = successfulTitle
+    yield* title.generate(id, "Old title")
+    yield* title.generate(id, "Initial topic")
+    expect(requests.map((r) => String(r.model.id))).toEqual([
+      "title-small",
+      "title-small",
+      "title-small",
+      "title-small",
+    ])
+    expect((yield* store.get(id))?.title).toBe("Generated Title")
+    expect(selections.map((ref) => ref?.id)).toEqual(Array(4).fill("title-small"))
+
+    const events = yield* Bus.Service
+    titleStream = () =>
+      Stream.unwrap(
+        events
+          .publish(SessionEvent.Renamed, { sessionID: id, title: "My title" })
+          .pipe(Effect.as(Stream.make(StreamEvent.textDelta({ id: "result", text: "Late replacement" })))),
+      )
+    yield* title.generate(id, "Generated Title")
+    expect((yield* store.get(id))?.title).toBe("My title")
+  }),
+)
 
 it.effect("generates a title from the sole user message and renames the session", () =>
   Effect.gen(function* () {

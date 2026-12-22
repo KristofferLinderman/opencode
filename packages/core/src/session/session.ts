@@ -80,7 +80,7 @@ export const make = Effect.fn("Session.make")(function* () {
   })
   const rename = Effect.fn("Session.rename")(function* (sessionID: SessionSchema.ID, input: { title: string }) {
     yield* get(sessionID)
-    yield* bus.publish(SessionEvent.Renamed, { sessionID, title: input.title })
+    yield* bus.publish(SessionEvent.Renamed, { sessionID, title: input.title }, { metadata: { manual: true } })
   })
   const archive = Effect.fn("Session.archive")(function* (sessionID: SessionSchema.ID) {
     const session = yield* get(sessionID)

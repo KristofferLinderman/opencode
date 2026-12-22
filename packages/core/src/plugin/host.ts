@@ -654,7 +654,7 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin
       title: {
         generate: Effect.fn(function* (input) {
           const session = yield* sessions.get(input.sessionID)
-          yield* SessionTitle.Service.use((title) => title.generate(input.sessionID)).pipe(
+          yield* SessionTitle.Service.use((title) => title.generate(input.sessionID, input.automatic)).pipe(
             Effect.provide(locations.get(session.location)),
           )
         }),

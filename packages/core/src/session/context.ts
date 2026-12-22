@@ -94,7 +94,10 @@ export interface Interface {
     request: { readonly kind: SessionRequestKind; readonly agent: Agent.ID },
   ) => Effect.Effect<SessionRunnerModel.Resolved, SessionRunnerModel.Error>
   /** Selects auxiliary title capabilities without instruction or tool preflight. */
-  readonly selectTitle: (session: SessionSchema.Info) => Effect.Effect<
+  readonly selectTitle: (
+    session: SessionSchema.Info,
+    automatic?: boolean,
+  ) => Effect.Effect<
     | {
         readonly agent: Agent.Info
         readonly primary: SessionRunnerModel.Resolved | undefined
@@ -144,7 +147,10 @@ const layer = Layer.effect(
       request: { readonly kind: SessionRequestKind; readonly agent: Agent.ID },
     ) => models.resolve(session, model.available, request).pipe(Effect.map(signatures.apply))
 
-    const selectTitle = Effect.fn("SessionContext.selectTitle")(function* (session: SessionSchema.Info) {
+    const selectTitle = Effect.fn("SessionContext.selectTitle")(function* (
+      session: SessionSchema.Info,
+      automatic = false,
+    ) {
       const agent = yield* agents.get(Agent.ID.make("title"))
       if (!agent) return
       // Never use persistent reasoning just to generate a session title.
@@ -152,9 +158,11 @@ const layer = Layer.effect(
         session.model?.variant === "persistent"
           ? { ...session, model: Model.Ref.make({ id: session.model.id, providerID: session.model.providerID }) }
           : session
-      const primary = yield* resolveModel(titleSession, { kind: "title", agent: agent.id }).pipe(
-        Effect.orElseSucceed(() => undefined),
-      )
+      const primary = automatic
+        ? undefined
+        : yield* resolveModel(titleSession, { kind: "title", agent: agent.id }).pipe(
+            Effect.orElseSucceed(() => undefined),
+          )
       const candidate = yield* Effect.gen(function* () {
         if (agent.model) {
           const info = yield* model.get(agent.model.providerID, agent.model.id)
@@ -183,6 +191,9 @@ const layer = Layer.effect(
         ).pipe(Effect.orElseSucceed(() => undefined)))
       const selected = preferred ?? primary
       if (!selected) return
+      // A model resolution hook can redirect even an explicitly configured title model.
+      if (automatic && (selected.ref.id !== agent.model?.id || selected.ref.providerID !== agent.model.providerID))
+        return
       return { agent, primary, selected }
     })
 
