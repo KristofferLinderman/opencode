@@ -1,6 +1,6 @@
 import type { Plugin } from "@opencode/plugin/tui"
 import type { Setting, SettingsRegistration } from "@opencode/plugin/tui/context"
-import { useTerminalDimensions } from "@opentui/solid"
+import { useTerminalDimensions } from "../../../util/terminal-dimensions"
 import { createSignal, onCleanup, onMount } from "solid-js"
 import { DialogConfig } from "../../../component/dialog-config"
 import { Config, ConfigProvider } from "../../../config"
