@@ -545,6 +545,12 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
     .add(
       HttpApiEndpoint.post("session.title.generate", "/api/experimental/session/:sessionID/title/generate", {
         params: { sessionID: Session.ID },
+        query: Schema.Struct({
+          automatic: Schema.optional(Schema.String).annotateKey({
+            description:
+              "For automatic evaluation, supply the expected current title. Keep it unless the objective changes or becomes clearer; skip when the configured title model is unavailable.",
+          }),
+        }),
         success: HttpApiSchema.NoContent,
         error: [SessionNotFoundError, LocationNotFoundError],
       }).annotateMerge(
@@ -614,6 +620,20 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
           summary: "Get session context usage",
           description:
             "Experimental: may change without compatibility guarantees. Compute per-step provider-delta context occupancy and bucket breakdown for a session's active epoch.",
+        }),
+      ),
+    )
+    .add(
+      HttpApiEndpoint.get("session.contextSnapshot", "/api/experimental/session/:sessionID/context/snapshot", {
+        params: { sessionID: Session.ID },
+        success: Schema.Struct({ data: Schema.NullOr(SessionContextUsage.Snapshot) }),
+        error: [SessionNotFoundError],
+      }).annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.session.contextSnapshot",
+          summary: "Inspect the last completed model request",
+          description:
+            "Experimental: may change without compatibility guarantees. Returns null when no recent request is retained.",
         }),
       ),
     )

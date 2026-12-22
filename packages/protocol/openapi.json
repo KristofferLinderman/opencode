@@ -2923,6 +2923,76 @@
         "summary": "Wait for session"
       }
     },
+    "/api/experimental/session/{sessionID}/title/generate": {
+      "post": {
+        "tags": ["session"],
+        "operationId": "experimental.session.title.generate",
+        "parameters": [
+          {
+            "name": "sessionID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Session.ID"
+            },
+            "required": true
+          },
+          {
+            "name": "automatic",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "description": "For automatic evaluation, supply the expected current title. Keep it unless the objective changes or becomes clearer; skip when the configured title model is unavailable."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SessionNotFoundError | LocationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Name the session with the small model: from its first message when untitled, otherwise a different title from the recent conversation. Returns once the title is written, or when there is nothing to name it from. Experimental: may change without compatibility guarantees.",
+        "summary": "Generate session title"
+      }
+    },
     "/api/session/{sessionID}/revert/stage": {
       "post": {
         "tags": ["session"],
@@ -3286,6 +3356,81 @@
         },
         "description": "Experimental: may change without compatibility guarantees. Compute per-step provider-delta context occupancy and bucket breakdown for a session's active epoch.",
         "summary": "Get session context usage"
+      }
+    },
+    "/api/experimental/session/{sessionID}/context/snapshot": {
+      "get": {
+        "tags": ["session"],
+        "operationId": "experimental.session.contextSnapshot",
+        "parameters": [
+          {
+            "name": "sessionID",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/Session.ID"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/SessionContextUsage.Snapshot"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SessionNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionNotFoundErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Returns null when no recent request is retained.",
+        "summary": "Inspect the last completed model request"
       }
     },
     "/api/experimental/session/{sessionID}/context/raw": {
@@ -19724,14 +19869,16 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "description": "Absolute path of the directory."
                 }
               },
               "additionalProperties": false
             },
             "required": false,
             "style": "deepObject",
-            "explode": true
+            "explode": true,
+            "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
           }
         ],
         "security": [],
@@ -19797,14 +19944,16 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "description": "Absolute path of the directory."
                 }
               },
               "additionalProperties": false
             },
             "required": false,
             "style": "deepObject",
-            "explode": true
+            "explode": true,
+            "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
           }
         ],
         "security": [],
@@ -31184,6 +31333,109 @@
       "SessionContextUsage.RawSlot": {
         "type": "string",
         "enum": ["system", "tools", "messages"]
+      },
+      "SessionContextUsage.Snapshot": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": ["Infinity", "-Infinity", "NaN"]
+              }
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": ["Infinity", "-Infinity", "NaN"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": ["Infinity", "-Infinity", "NaN"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "input": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": ["Infinity", "-Infinity", "NaN"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "text": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tokens": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "enum": ["Infinity", "-Infinity", "NaN"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["group", "label"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["time", "model", "parts"],
+        "additionalProperties": false
       },
       "SessionContextUsage.Step": {
         "type": "object",
