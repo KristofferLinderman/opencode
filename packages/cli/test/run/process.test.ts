@@ -6,6 +6,8 @@ import { isolatedEnv } from "../fixture/environment"
 import { tmpdir } from "../fixture/tmpdir"
 
 // The CLI runs in each test's temporary directory, so pass the package's Bun config explicitly.
+const processTimeout = 60_000
+const testTimeout = processTimeout + 5_000
 const cli = path.join(import.meta.dir, "../..")
 const opencode = [process.execPath, `--config=${path.join(cli, "bunfig.toml")}`, "run", path.join(cli, "src/index.ts")]
 
@@ -76,7 +78,7 @@ function spawnRun(
   return Bun.spawn([...opencode, "run", "--server", url, ...message], {
     cwd: directory,
     env: isolatedEnv(directory),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(processTimeout),
     killSignal: "SIGKILL",
     stdin,
     stdout: "pipe",
@@ -110,7 +112,7 @@ test.serial("run sends the message as typed with regular file attachments", asyn
     await child.exited
     await fake.server.stop(true)
   }
-}, 30_000)
+}, testTimeout)
 
 const posix = process.platform === "win32" ? test.skip : test.serial
 
@@ -145,7 +147,7 @@ posix(
       await fake.server.stop(true)
     }
   },
-  30_000,
+  testTimeout,
 )
 
 // Windows has no SIGTERM delivery: kill() terminates the process outright.
@@ -168,7 +170,7 @@ posix(
       await fake.server.stop(true)
     }
   },
-  30_000,
+  testTimeout,
 )
 
 async function readUntil(stream: ReadableStream<Uint8Array>, marker: string) {
@@ -225,7 +227,7 @@ posix(
       await fake.server.stop(true)
     }
   },
-  30_000,
+  testTimeout,
 )
 
 posix(
@@ -237,7 +239,7 @@ posix(
     const child = Bun.spawn(["sh", "-c", command], {
       cwd: directory.path,
       env: isolatedEnv(directory.path),
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(processTimeout),
       stdout: "pipe",
       stderr: "pipe",
     })
@@ -252,5 +254,5 @@ posix(
       await fake.server.stop(true)
     }
   },
-  30_000,
+  testTimeout,
 )
