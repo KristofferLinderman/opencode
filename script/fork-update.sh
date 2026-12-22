@@ -113,7 +113,7 @@ done
 
 # --- Build and confirm the binary is the fork at this version.
 step "Build"
-logged build env OPENCODE_CHANNEL=dev OPENCODE_VERSION="$version" bash -c "cd packages/cli && bun script/build.ts --single --skip-install"
+logged build env OPENCODE_CHANNEL=dev OPENCODE_VERSION="$version" bash -c "cd packages/cli && bun script/build.ts --single --skip-install --skip-web-ui"
 binary="$repo/packages/cli/dist/cli-darwin-arm64/bin/opencode"
 built="$("$binary" --version)"
 [ "$built" = "opencode $tag" ] || fail "binary reports '$built', expected 'opencode $tag'"
