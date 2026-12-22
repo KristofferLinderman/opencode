@@ -5,11 +5,8 @@ import path from "node:path"
 import { isolatedEnv } from "../fixture/environment"
 import { tmpdir } from "../fixture/tmpdir"
 
-// The CLI runs in each test's temporary directory, so pass the package's Bun config explicitly.
-const processTimeout = 60_000
-const testTimeout = processTimeout + 5_000
 const cli = path.join(import.meta.dir, "../..")
-const opencode = [process.execPath, `--config=${path.join(cli, "bunfig.toml")}`, "run", path.join(cli, "src/index.ts")]
+const opencode = [process.execPath, "--preload", require.resolve("@opentui/solid/preload"), path.join(cli, "src/index.ts")]
 
 // A server that admits the prompt and then keeps the Session running until interrupted.
 async function serve(directory: string) {
@@ -78,7 +75,7 @@ function spawnRun(
   return Bun.spawn([...opencode, "run", "--server", url, ...message], {
     cwd: directory,
     env: isolatedEnv(directory),
-    signal: AbortSignal.timeout(processTimeout),
+    signal: AbortSignal.timeout(25_000),
     killSignal: "SIGKILL",
     stdin,
     stdout: "pipe",
@@ -86,7 +83,7 @@ function spawnRun(
   })
 }
 
-test.serial("run sends the message as typed with regular file attachments", async () => {
+test.concurrent("run sends the message as typed with regular file attachments", async () => {
   await using directory = await tmpdir()
   const file = path.join(directory.path, "context.txt")
   const link = path.join(directory.path, "linked.txt")
@@ -112,9 +109,9 @@ test.serial("run sends the message as typed with regular file attachments", asyn
     await child.exited
     await fake.server.stop(true)
   }
-}, testTimeout)
+}, 30_000)
 
-const posix = process.platform === "win32" ? test.skip : test.serial
+const posix = process.platform === "win32" ? test.skip : test.concurrent
 
 // Windows has no POSIX FIFO filesystem nodes.
 posix(
@@ -147,7 +144,7 @@ posix(
       await fake.server.stop(true)
     }
   },
-  testTimeout,
+  30_000,
 )
 
 // Windows has no SIGTERM delivery: kill() terminates the process outright.
@@ -170,7 +167,7 @@ posix(
       await fake.server.stop(true)
     }
   },
-  testTimeout,
+  30_000,
 )
 
 async function readUntil(stream: ReadableStream<Uint8Array>, marker: string) {
@@ -227,7 +224,7 @@ posix(
       await fake.server.stop(true)
     }
   },
-  testTimeout,
+  30_000,
 )
 
 posix(
@@ -239,7 +236,7 @@ posix(
     const child = Bun.spawn(["sh", "-c", command], {
       cwd: directory.path,
       env: isolatedEnv(directory.path),
-      signal: AbortSignal.timeout(processTimeout),
+      signal: AbortSignal.timeout(25_000),
       stdout: "pipe",
       stderr: "pipe",
     })
@@ -254,5 +251,5 @@ posix(
       await fake.server.stop(true)
     }
   },
-  testTimeout,
+  30_000,
 )
