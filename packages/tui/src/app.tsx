@@ -348,7 +348,10 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
               >
                 <EpilogueProvider
                   value={{
-                    session: (value) => (exit.session = value),
+                    session: (value) => {
+                      // Route cleanup during renderer teardown must preserve the resume command.
+                      if (!renderer.isDestroyed) exit.session = value
+                    },
                     updatedVersion: (version) => (exit.updatedVersion = version),
                   }}
                 >
