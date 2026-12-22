@@ -31,7 +31,7 @@
     "random": "echo 'Random script'",
     "sso": "aws sso login --sso-session=opencode --no-browser",
     "test": "echo 'do not run tests from root' && exit 1",
-    "test:cli": "bun turbo test --filter=@opencode/cli...",
+    "test:cli": "bun turbo test --filter=@opencode/cli... --concurrency=3",
     "test:full": "bun turbo test"
   },
   "workspaces": {
