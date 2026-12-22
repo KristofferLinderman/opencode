@@ -591,6 +591,16 @@ pub fn experimental_session_wait(input: &ExperimentalSessionWaitInput) -> Call<(
     call
 }
 
+/// `POST /api/experimental/session/:sessionID/title/generate` (`title.generate`)
+pub fn experimental_session_title_generate(input: &ExperimentalSessionTitleGenerateInput) -> Call<()> {
+    let mut call = Call::new("POST", String::new(), Reply::Empty, 204, &[400, 401, 404]);
+    call.path = format!("/api/experimental/session/{}/title/generate", call.param(&input.session_id));
+    if let Some(value) = &input.automatic {
+        call.query("automatic", value);
+    }
+    call
+}
+
 /// `GET /api/experimental/session/:sessionID/context/usage` (`contextUsage`)
 pub fn experimental_session_context_usage(
     input: &ExperimentalSessionContextUsageInput,
@@ -603,6 +613,15 @@ pub fn experimental_session_context_usage(
     if let Some(value) = &input.include_text {
         call.query("includeText", value);
     }
+    call
+}
+
+/// `GET /api/experimental/session/:sessionID/context/snapshot` (`contextSnapshot`)
+pub fn experimental_session_context_snapshot(
+    input: &ExperimentalSessionContextSnapshotInput,
+) -> Call<ExperimentalSessionContextSnapshotOutput> {
+    let mut call = Call::new("GET", String::new(), Reply::Data, 200, &[400, 401, 404]);
+    call.path = format!("/api/experimental/session/{}/context/snapshot", call.param(&input.session_id));
     call
 }
 
@@ -2544,6 +2563,27 @@ pub fn config_get(input: &ConfigGetInput) -> Call<ConfigGetOutput> {
     call
 }
 
+/// `GET /api/config/theme` (`theme`)
+pub fn config_theme(input: &ConfigThemeInput) -> Call<ConfigThemeOutput> {
+    let mut call = Call::new("GET", "/api/config/theme".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `PATCH /api/config/theme` (`updateTheme`)
+pub fn config_update_theme(input: &ConfigUpdateThemeInput) -> Call<ConfigUpdateThemeOutput> {
+    let mut call = Call::new("PATCH", "/api/config/theme".to_owned(), Reply::Json, 200, &[400, 401, 404, 409]);
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("path", &input.path);
+    call.field("theme", &input.theme);
+    call
+}
+
 /// `GET /api/config/shell` (`shells`)
 pub fn config_shells() -> Call<ConfigShellsOutput> {
     Call::new("GET", "/api/config/shell".to_owned(), Reply::Json, 200, &[400, 401, 404])
@@ -2889,11 +2929,24 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             Ok(experimental_session_wait(&ExperimentalSessionWaitInput { session_id: field(input, "sessionID")? })
                 .cast())
         })()),
+        "experimental.session.title.generate" => Some((|| {
+            Ok(experimental_session_title_generate(&ExperimentalSessionTitleGenerateInput {
+                session_id: field(input, "sessionID")?,
+                automatic: field(input, "automatic")?,
+            })
+            .cast())
+        })()),
         "experimental.session.contextUsage" => Some((|| {
             Ok(experimental_session_context_usage(&ExperimentalSessionContextUsageInput {
                 session_id: field(input, "sessionID")?,
                 top_items: field(input, "topItems")?,
                 include_text: field(input, "includeText")?,
+            })
+            .cast())
+        })()),
+        "experimental.session.contextSnapshot" => Some((|| {
+            Ok(experimental_session_context_snapshot(&ExperimentalSessionContextSnapshotInput {
+                session_id: field(input, "sessionID")?,
             })
             .cast())
         })()),
@@ -3840,6 +3893,17 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             Ok(experimental_flag_get(&ExperimentalFlagGetInput { location: field(input, "location")? }).cast())
         })()),
         "config.get" => Some((|| Ok(config_get(&ConfigGetInput { location: field(input, "location")? }).cast()))()),
+        "config.theme" => {
+            Some((|| Ok(config_theme(&ConfigThemeInput { location: field(input, "location")? }).cast()))())
+        }
+        "config.updateTheme" => Some((|| {
+            Ok(config_update_theme(&ConfigUpdateThemeInput {
+                location: field(input, "location")?,
+                path: field(input, "path")?,
+                theme: field(input, "theme")?,
+            })
+            .cast())
+        })()),
         "config.shells" => Some((|| Ok(config_shells().cast()))()),
         "experimental.config.update" => Some((|| {
             Ok(experimental_config_update(&ExperimentalConfigUpdateInput {

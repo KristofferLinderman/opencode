@@ -3148,6 +3148,13 @@ pub struct ExperimentalSessionWaitInput {
     pub session_id: SessionID,
 }
 
+/// Input of `Client::experimental_session_title_generate`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalSessionTitleGenerateInput {
+    pub session_id: SessionID,
+    pub automatic: Option<String>,
+}
+
 /// Input of `Client::experimental_session_context_usage`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ExperimentalSessionContextUsageInput {
@@ -3344,6 +3351,39 @@ pub struct SessionContextUsageInfo {
 
 /// Output of `Client::experimental_session_context_usage`.
 pub type ExperimentalSessionContextUsageOutput = SessionContextUsageInfo;
+
+/// Input of `Client::experimental_session_context_snapshot`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalSessionContextSnapshotInput {
+    pub session_id: SessionID,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SessionContextUsageSnapshotPartsItem {
+    pub group: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, serialize_with = "crate::ser::option_number", skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SessionContextUsageSnapshot {
+    #[serde(serialize_with = "crate::ser::number")]
+    pub time: f64,
+    pub model: String,
+    #[serde(default, serialize_with = "crate::ser::option_number", skip_serializing_if = "Option::is_none")]
+    pub limit: Option<f64>,
+    #[serde(default, serialize_with = "crate::ser::option_number", skip_serializing_if = "Option::is_none")]
+    pub output: Option<f64>,
+    #[serde(default, serialize_with = "crate::ser::option_number", skip_serializing_if = "Option::is_none")]
+    pub input: Option<f64>,
+    pub parts: Vec<SessionContextUsageSnapshotPartsItem>,
+}
+
+/// Output of `Client::experimental_session_context_snapshot`.
+pub type ExperimentalSessionContextSnapshotOutput = Option<SessionContextUsageSnapshot>;
 
 /// Input of `Client::experimental_session_context_raw`.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -13942,6 +13982,22 @@ impl ConfigEntryDocumentInfoModel {
 }
 
 literal_enum! {
+ConfigThemeMode {
+    System => "system",
+    Dark => "dark",
+    Light => "light",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigTheme {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<ConfigThemeMode>,
+}
+
+literal_enum! {
 ConfigEntryDocumentInfoUpdate {
     Disable => "disable",
     Notify => "notify",
@@ -14942,6 +14998,8 @@ pub struct ConfigEntryDocumentInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ConfigEntryDocumentInfoModel>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<ConfigTheme>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_agent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update: Option<ConfigEntryDocumentInfoUpdate>,
@@ -15054,6 +15112,33 @@ impl ConfigEntry {
 
 /// Output of `Client::config_get`.
 pub type ConfigGetOutput = Vec<ConfigEntry>;
+
+/// Input of `Client::config_theme`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ConfigThemeInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigThemeScope {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<AbsolutePath>,
+    pub theme: ConfigTheme,
+}
+
+/// Output of `Client::config_theme`.
+pub type ConfigThemeOutput = ConfigThemeScope;
+
+/// Input of `Client::config_update_theme`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ConfigUpdateThemeInput {
+    pub location: Option<LocationQueryInput>,
+    pub path: AbsolutePath,
+    pub theme: ConfigTheme,
+}
+
+/// Output of `Client::config_update_theme`.
+pub type ConfigUpdateThemeOutput = ConfigThemeScope;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ConfigShellOption {
@@ -15707,6 +15792,17 @@ pub struct VcsInitNotSupportedError {
 
 impl crate::TaggedError for VcsInitNotSupportedError {
     const TAG: &'static str = "VcsInitNotSupportedError";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ThemeScopeChangedError {
+    #[serde(rename = "_tag")]
+    pub tag: String,
+    pub message: String,
+}
+
+impl crate::TaggedError for ThemeScopeChangedError {
+    const TAG: &'static str = "ThemeScopeChangedError";
 }
 
 /// [`LocationRef`], with its strings borrowed from the JSON.

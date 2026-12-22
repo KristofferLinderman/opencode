@@ -49,7 +49,9 @@
 "experimental.session.export":{"sessionID":"s0","sanitize":true},
 "experimental.session.skill":{"sessionID":"s0","id":"s0","resume":true},
 "experimental.session.wait":{"sessionID":"s0"},
+"experimental.session.title.generate":{"sessionID":"s0","automatic":"s1"},
 "experimental.session.contextUsage":{"sessionID":"s0","topItems":2,"includeText":true},
+"experimental.session.contextSnapshot":{"sessionID":"s0"},
 "experimental.session.contextRaw":{"sessionID":"s0","includePrompt":true},
 "experimental.session.asset":{"sessionID":"s0","type":["image"],"order":"asc","counts":true,"source":"user","messageID":"s1","distinct":true,"limit":2,"cursor":"s1"},
 "experimental.session.instructions.entry.list":{"sessionID":"s0"},
@@ -206,6 +208,8 @@
 "experimental.usage.limits":{"location":{"directory":"s3"}},
 "experimental.flag.get":{"location":{"directory":"s3"}},
 "config.get":{"location":{"directory":"s3"}},
+"config.theme":{"location":{"directory":"s3"}},
+"config.updateTheme":{"location":{"directory":"s3"},"path":"s0","theme":{"name":"s1","mode":"system"}},
 "config.shells":{},
 "experimental.config.update":{"shell":"s1","agents":{"key":{"model":"s3"}},"experimental":{"mcp_apps":true}}
 }

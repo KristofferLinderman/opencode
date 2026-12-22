@@ -70,7 +70,9 @@ impl Client {
     endpoint!(" `GET /api/experimental/session/:sessionID/export` (`export`)", experimental_session_export, experimental_session_export_call, data, ExperimentalSessionExportOutput, input: ExperimentalSessionExportInput);
     endpoint!(" `POST /api/experimental/session/:sessionID/skill` (`skill`)", experimental_session_skill, experimental_session_skill_call, empty, (), input: ExperimentalSessionSkillInput);
     endpoint!(" `POST /api/experimental/session/:sessionID/wait` (`wait`)", experimental_session_wait, experimental_session_wait_call, empty, (), input: ExperimentalSessionWaitInput);
+    endpoint!(" `POST /api/experimental/session/:sessionID/title/generate` (`title.generate`)", experimental_session_title_generate, experimental_session_title_generate_call, empty, (), input: ExperimentalSessionTitleGenerateInput);
     endpoint!(" `GET /api/experimental/session/:sessionID/context/usage` (`contextUsage`)", experimental_session_context_usage, experimental_session_context_usage_call, data, ExperimentalSessionContextUsageOutput, input: ExperimentalSessionContextUsageInput);
+    endpoint!(" `GET /api/experimental/session/:sessionID/context/snapshot` (`contextSnapshot`)", experimental_session_context_snapshot, experimental_session_context_snapshot_call, data, ExperimentalSessionContextSnapshotOutput, input: ExperimentalSessionContextSnapshotInput);
     endpoint!(" `GET /api/experimental/session/:sessionID/context/raw` (`contextRaw`)", experimental_session_context_raw, experimental_session_context_raw_call, data, ExperimentalSessionContextRawOutput, input: ExperimentalSessionContextRawInput);
     endpoint!(" `GET /api/experimental/session/:sessionID/asset` (`asset`)", experimental_session_asset, experimental_session_asset_call, json, ExperimentalSessionAssetOutput, input: ExperimentalSessionAssetInput);
     endpoint!(" `GET /api/experimental/session/:sessionID/instructions/entries` (`instructions.entry.list`)", experimental_session_instructions_entry_list, experimental_session_instructions_entry_list_call, data, ExperimentalSessionInstructionsEntryListOutput, input: ExperimentalSessionInstructionsEntryListInput);
@@ -287,6 +289,8 @@ impl Client {
     endpoint!(" `GET /api/experimental/usage/limits` (`limits`)", experimental_usage_limits, experimental_usage_limits_call, json, ExperimentalUsageLimitsOutput, input: ExperimentalUsageLimitsInput);
     endpoint!(" `GET /api/experimental/flag` (`get`)", experimental_flag_get, experimental_flag_get_call, json, ExperimentalFlagGetOutput, input: ExperimentalFlagGetInput);
     endpoint!(" `GET /api/config` (`get`)", config_get, config_get_call, json, ConfigGetOutput, input: ConfigGetInput);
+    endpoint!(" `GET /api/config/theme` (`theme`)", config_theme, config_theme_call, json, ConfigThemeOutput, input: ConfigThemeInput);
+    endpoint!(" `PATCH /api/config/theme` (`updateTheme`)", config_update_theme, config_update_theme_call, json, ConfigUpdateThemeOutput, input: ConfigUpdateThemeInput);
     endpoint!(" `GET /api/config/shell` (`shells`)", config_shells, config_shells_call, json, ConfigShellsOutput);
     endpoint!(" `PATCH /api/experimental/config` (`update`)", experimental_config_update, experimental_config_update_call, empty, (), input: ExperimentalConfigUpdateInput);
 }

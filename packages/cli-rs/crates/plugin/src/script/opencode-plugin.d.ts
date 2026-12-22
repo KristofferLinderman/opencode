@@ -1409,6 +1409,7 @@ declare module "opencode:plugin" {
       model: string
       variant?: string
     }
+    theme?: ConfigTheme
     default_agent?: string
     update?: "disable" | "notify" | "auto"
     share?: "manual" | "auto" | "disabled"
@@ -1649,6 +1650,16 @@ declare module "opencode:plugin" {
     path: string
     name: string
     acceptable: boolean
+  }
+
+  export type ConfigTheme = {
+    name?: string
+    mode?: "system" | "dark" | "light"
+  }
+
+  export type ConfigThemeScope = {
+    path?: AbsolutePath
+    theme: ConfigTheme
   }
 
   export type ConfigUpdated = _Event1<"config.updated", unknown>
@@ -3476,6 +3487,20 @@ declare module "opencode:plugin" {
 
   export type SessionContextUsageRawSlot = "system" | "tools" | "messages"
 
+  export type SessionContextUsageSnapshot = {
+    time: number | "Infinity" | "-Infinity" | "NaN"
+    model: string
+    limit?: number | "Infinity" | "-Infinity" | "NaN" | null
+    output?: number | "Infinity" | "-Infinity" | "NaN" | null
+    input?: number | "Infinity" | "-Infinity" | "NaN" | null
+    parts: Array<{
+      group: string
+      label: string
+      text?: string | null
+      tokens?: number | "Infinity" | "-Infinity" | "NaN" | null
+    }>
+  }
+
   export type SessionContextUsageStep = {
     seq: number
     messageID: SessionMessageID
@@ -4933,6 +4958,14 @@ declare module "opencode:plugin" {
         location?: { directory?: string }
       }) => Promise<ConfigEntry[]>
       shells: (input?: {}) => Promise<ConfigShellOption[]>
+      theme: (input?: {
+        location?: { directory?: string }
+      }) => Promise<ConfigThemeScope>
+      updateTheme: (input: {
+        location?: { directory?: string }
+        path: AbsolutePath
+        theme: ConfigTheme
+      }) => Promise<ConfigThemeScope>
     }
     credential: {
       activate: (input: {
@@ -5433,6 +5466,9 @@ declare module "opencode:plugin" {
           sessionID: string
           includePrompt?: boolean
         }) => Promise<SessionContextUsageRawInfo>
+        contextSnapshot: (input: {
+          sessionID: string
+        }) => Promise<SessionContextUsageSnapshot | null>
         contextUsage: (input: {
           sessionID: string
           topItems?: number
@@ -5480,6 +5516,12 @@ declare module "opencode:plugin" {
           timezone?: string
           tools?: "none" | "summary" | "detail"
         }) => Promise<SessionStatsInfo>
+        title: {
+          generate: (input: {
+            sessionID: string
+            automatic?: string
+          }) => Promise<void>
+        }
         wait: (input: {
           sessionID: string
         }) => Promise<void>
