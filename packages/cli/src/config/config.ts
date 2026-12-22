@@ -103,7 +103,7 @@ export const layer = Layer.effect(
           if (!edits.length) return current
           const text = (yield* read) ?? JSON.stringify({ $schema: SchemaURL }, null, 2)
           // Resetting the modern mode must not resurrect its earlier boolean spelling.
-          if (current.tabs?.enabled !== undefined && next.tabs?.mode !== current.tabs?.mode)
+          if (next.tabs?.mode !== current.tabs?.mode && Option.getOrUndefined(decode(parseRecord(text)))?.tabs?.enabled !== undefined)
             edits.push({ path: ["tabs", "enabled"], value: undefined })
           const updated = edits.reduce(
             (text, edit) =>
