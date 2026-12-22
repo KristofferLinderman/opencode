@@ -63,6 +63,10 @@ import {
   toolDisplayMetadata,
   type ExecuteCall,
 } from "../../util/tool-display"
+import { Distiller } from "../../component/knowledge/distiller"
+import { ContextInspector } from "./context-inspector"
+import { takeHandoff, useHandoff } from "./handoff"
+import { SelectionReply } from "./selection-reply"
 import { DialogExecute } from "./dialog-execute"
 import { RetryProvider } from "../../component/retry-provider"
 import { useRenderer, type JSX } from "@opentui/solid"
@@ -488,9 +492,14 @@ export function Session(props: {
   const bind = (r: PromptRef | undefined) => {
     setPrompt(r)
     promptRef.set(r)
-    if (seeded || !route.prompt || !r) return
+    if (seeded || !r) return
     seeded = true
-    r.set(route.prompt)
+    try {
+      const draft = route.prompt ?? takeHandoff(paths.state, sessionID)
+      if (draft) r.set(draft)
+    } catch (error) {
+      toast.error(error)
+    }
   }
 
   /** Runs after the next frame's layout and before it paints, unless the transcript was torn down. */
@@ -1341,7 +1350,40 @@ export function Session(props: {
     },
   ]
 
+  const handoff = useHandoff()
   const baseCommands = createMemo(() => [
+    {
+      id: "session.distill",
+      title: "Distill session knowledge",
+      group: "Session",
+      slash: { name: "distill" },
+      run: () => {
+        const current = session()
+        if (current) dialog.replace(() => <Distiller session={current} />, undefined, { size: "full" })
+      },
+    },
+    {
+      id: "session.context.inspect",
+      title: "Inspect context",
+      group: "Session",
+      slash: { name: "context" },
+      run: () => dialog.replace(() => <ContextInspector sessionID={sessionID} />, undefined, { size: "full" }),
+    },
+    {
+      id: "session.handoff",
+      title: "Hand off to a fresh session",
+      group: "Session",
+      slash: { name: "handoff", arguments: true as const },
+      run: (input?: string) => {
+        const source = session()
+        if (source)
+          void handoff(client.api, source, input).catch((error) => {
+            if (error?.name === "AbortError") return
+            dialog.clear()
+            toast.error(error)
+          })
+      },
+    },
     {
       title: "Rename session",
       id: "session.rename",
@@ -1612,7 +1654,9 @@ export function Session(props: {
       },
       run: () => {
         const lastAssistantMessage = messagesBeforeRevert().findLast(
-          (msg) => msg.type === "assistant" || (msg.type === "compaction" && msg.status === "completed" && msg.summary.trim() !== ""),
+          (msg) =>
+            msg.type === "assistant" ||
+            (msg.type === "compaction" && msg.status === "completed" && msg.summary.trim() !== ""),
         )
         if (!lastAssistantMessage) {
           toast.show({ message: "No assistant messages found", variant: "error" })
@@ -1880,6 +1924,7 @@ export function Session(props: {
         media: gallery,
       }}
     >
+      <SelectionReply prompt={prompt()} />
       <box flexDirection="row" flexGrow={1} minHeight={0}>
         <box
           flexGrow={1}

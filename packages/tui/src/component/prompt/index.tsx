@@ -120,6 +120,7 @@ export type PromptRef = {
   focused: boolean
   current: PromptInfo
   mode: "normal" | "shell"
+  quote?(text: string): boolean
   setMode(mode: "normal" | "shell"): void
   set(prompt: PromptInfo): void
   reset(): void
@@ -779,6 +780,20 @@ export function Prompt(props: PromptProps) {
     },
     blur() {
       input.blur()
+    },
+    quote(text) {
+      if (disabled() || store.mode !== "normal") return false
+      const before = input.getTextRange(0, input.cursorOffset)
+      const after = input.plainText.slice(before.length)
+      const quote = text
+        .split("\n")
+        .map((line) => (line ? "> " + line : ">"))
+        .join("\n")
+      const prefix = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n"
+      input.insertText(prefix + quote + "\n\n" + (after ? "\n\n" : ""))
+      if (after) input.cursorOffset -= 2
+      input.focus()
+      return true
     },
     setMode(mode) {
       setStore("mode", mode)

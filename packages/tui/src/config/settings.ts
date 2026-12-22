@@ -166,6 +166,16 @@ export const settings: BuiltinSetting[] = [
     keywords: ["time", "timestamps", "sent", "completed", "clock"],
   },
   {
+    title: "Handoff destination",
+    category: "Session",
+    path: ["session", "handoff"],
+    description: "Where to review the next session's draft",
+    default: "pane",
+    values: ["pane", "same"],
+    labels: ["new Herdr pane", "same pane"],
+    keywords: ["handoff", "herdr"],
+  },
+  {
     title: "New session location",
     category: "Session",
     path: ["session", "new_location"],
