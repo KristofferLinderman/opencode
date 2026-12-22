@@ -13,7 +13,7 @@ import type { ClaudeStatus } from "./claude/status.js"
 export const ID = Provider.ID.claudeAgent
 export const PACKAGE = "@opencode/claude-agent"
 
-// The model list we keep between starts, so opencode can list models without running `claude`
+// The model list we keep between starts, so opencode can list models without waiting for `claude`
 const CatalogModel = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
@@ -105,8 +105,8 @@ export const register = Effect.fn("ClaudeProvider.register")(function* (
     Effect.forkScoped,
   )
 
-  // Without a saved list there is no model to pick, so the first message that would fill it can never be sent.
-  if (current.catalog.models.length === 0 && (yield* ctx.integration.connection.active(ID))) {
+  // Claude Code can move aliases to new releases while the saved list still names the old models.
+  if (yield* ctx.integration.connection.active(ID)) {
     yield* status.refresh().pipe(Effect.forkScoped)
   }
 })

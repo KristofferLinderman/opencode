@@ -81,6 +81,16 @@ const connectionStatus = Effect.gen(function* () {
   return integration?.connections[0]?.status
 })
 
+// Keep the cached catalog for tests that exercise discovery from the chat itself.
+const startOffline = Effect.fn(function* (io: ClaudeIO.Interface) {
+  yield* connect
+  const offline = { ...io, which: (): string | undefined => undefined }
+  const registry = yield* addPlugin(offline)
+  yield* eventually(connectionStatus, (status) => status?.status === "needs_auth")
+  offline.which = io.which
+  return registry
+})
+
 function find(models: readonly Model.Info[], id: string) {
   const model = models.find((model) => model.id === id)
   if (!model) throw new Error(`Expected model ${id}`)
@@ -198,23 +208,28 @@ describe("ClaudeAgentPlugin models", () => {
     }),
   )
 
-  it.live("starts with the saved list and its prices without running claude", () =>
+  it.live("shows cached prices immediately and refreshes the model list in the background", () =>
     Effect.gen(function* () {
       const store = yield* storage
       const opus = "us.anthropic.claude-opus-4-6-v1[1m]"
       yield* store.set("models", {
         priceSource: "amazon-bedrock",
-        models: [{ id: opus, name: "Opus", efforts: ["high"], contextWindow: 1_000_000, resolvedModel: opus }],
+        models: [{ id: "opus", name: "Opus", efforts: ["high"], contextWindow: 1_000_000, resolvedModel: opus }],
       })
       yield* listPrice(Provider.ID.amazonBedrock, "us.anthropic.claude-opus-4-6-v1")
       yield* connect
-      const claude = FakeClaude.make([])
+      const release = Promise.withResolvers<void>()
+      const startup = FakeClaude.expectStartup({ hold: release.promise })
+      const claude = FakeClaude.make([startup])
       yield* addPlugin(FakeIO.make({ claude }))
       const models = yield* claudeModels
-      expect(models.map((model) => String(model.id))).toEqual([opus])
-      expect(find(models, opus).limit.context).toBe(1_000_000)
-      expect(find(models, opus).cost).toEqual(price)
-      expect(claude.runs).toHaveLength(0)
+      expect(models.map((model) => String(model.id))).toEqual(["opus"])
+      expect(find(models, "opus").limit.context).toBe(1_000_000)
+      expect(find(models, "opus").cost).toEqual(price)
+      release.resolve()
+      const refreshed = yield* eventually(claudeModels, (models) => models.some((model) => model.id === "sonnet"))
+      expect(find(refreshed, "opus").name).toBe("Claude Opus 5.5")
+      claude.check()
     }),
   )
 
@@ -231,8 +246,7 @@ describe("ClaudeAgentPlugin models", () => {
           { id: "work", name: "Work model", efforts: [] },
         ],
       })
-      yield* connect
-      yield* addPlugin(FakeIO.make({ claude: FakeClaude.make([]) }))
+      yield* startOffline(FakeIO.make({ claude: FakeClaude.make([]) }))
       const models = yield* claudeModels
       expect(find(models, "opus").name).toBe("Claude Opus 5.5")
       expect(find(models, "fable").name).toBe("Claude Fable")
@@ -267,8 +281,7 @@ describe("ClaudeAgentPlugin models", () => {
           { id: "us.anthropic.claude-3-5-haiku-20241022", name: "Legacy", efforts: [] },
         ],
       })
-      yield* connect
-      yield* addPlugin(FakeIO.make({ claude: FakeClaude.make([]) }))
+      yield* startOffline(FakeIO.make({ claude: FakeClaude.make([]) }))
       const models = yield* claudeModels
       expect(find(models, "opus").family).toBe(Model.Family.make("claude-opus"))
       expect(find(models, "sonnet[1m]").family).toBe(Model.Family.make("claude-sonnet"))
@@ -333,7 +346,6 @@ describe("ClaudeAgentPlugin models", () => {
       const sonnet = { id: "sonnet", name: "Sonnet", efforts: [], contextWindow: 200_000 }
       const models = [{ ...fable, id: fable.resolvedModel }, { ...fable, id: "fable", hidden: true }, sonnet]
       yield* store.set("models", { models })
-      yield* connect
       const startup = FakeClaude.expectStartup()
       startup.reply.models = startup.reply.models.filter((model) => model.value === "fable" || model.value === "sonnet")
       const change = FakeClaude.replay("controls").find(
@@ -354,7 +366,7 @@ describe("ClaudeAgentPlugin models", () => {
         followup,
         FakeClaude.expectInterrupt(),
       ])
-      const registry = yield* addPlugin(FakeIO.make({ claude, env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "400000" } }))
+      const registry = yield* startOffline(FakeIO.make({ claude, env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "400000" } }))
       const aisdk = yield* AISDK.Service
       const sdk = yield* aisdk.runSDK({
         model: find(yield* claudeModels, "fable"),
@@ -397,12 +409,11 @@ describe("ClaudeAgentPlugin models", () => {
     Effect.gen(function* () {
       const store = yield* storage
       yield* store.set("models", { models: [{ id: "haiku", name: "Haiku", efforts: [], contextWindow: 123_456 }] })
-      yield* connect
       const claude = FakeClaude.make(
         [FakeClaude.expectStartup(), FakeClaude.expectTurn(), FakeClaude.expectInterrupt()],
         { probes: true },
       )
-      const registry = yield* addPlugin(FakeIO.make({ claude }))
+      const registry = yield* startOffline(FakeIO.make({ claude }))
 
       const aisdk = yield* AISDK.Service
       const sdk = yield* aisdk.runSDK({
@@ -710,7 +721,9 @@ describe("ClaudeAgentPlugin session hooks", () => {
         SystemPart.make("PLUGIN-PART"),
       ]
       const context = yield* hooks.trigger("session", "context", event)
-      expect(context.options[ClaudeSystemPrompt.INSTRUCTIONS_OPTION]).toBe("SKILLS\n\nTEMPORARY\n\nENTRY\n\nPLUGIN-PART")
+      expect(context.options[ClaudeSystemPrompt.INSTRUCTIONS_OPTION]).toBe(
+        "SKILLS\n\nTEMPORARY\n\nENTRY\n\nPLUGIN-PART",
+      )
     }),
   )
 
