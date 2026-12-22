@@ -87,6 +87,7 @@ test("exposes every standard HTTP API group", () => {
     "wait",
     "title",
     "contextUsage",
+    "contextSnapshot",
     "contextRaw",
     "asset",
     "instructions",
