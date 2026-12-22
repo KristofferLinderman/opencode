@@ -36,11 +36,10 @@ export const layer = Layer.effect(
     const file = path.join(global.config, "cli.json")
     const content = inlineConfig()
 
-    const readJson = Effect.fnUntraced(function* () {
-      const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => undefined))
-      if (text === undefined) return undefined
-      return parseRecord(text)
-    })
+    let last = merge(content)
+    const read = fs
+      .readFileString(file)
+      .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(undefined)))
 
     const write = Effect.fnUntraced(function* (text: string) {
       const destination = yield* fs
@@ -68,7 +67,12 @@ export const layer = Layer.effect(
         ),
       )
     const load = Effect.fnUntraced(function* (migration?: Info) {
-      return merge(migration ?? Option.getOrUndefined(decode(yield* readJson())), content)
+      if (migration) return merge(migration, content)
+      const text = yield* read
+      if (text === undefined) return merge(content)
+      const info = Option.getOrUndefined(decode(parseRecord(text)))
+      if (!info) return yield* Effect.fail(new Error("Invalid CLI config"))
+      return merge(info, content)
     })
 
     const get = Effect.fn("cli.config.get")(() =>
@@ -81,7 +85,8 @@ export const layer = Layer.effect(
           )
           if (migration?.cause)
             yield* Effect.logWarning("failed to persist migrated cli config", { cause: migration.cause })
-          return yield* load(migration?.info)
+          last = yield* load(migration?.info).pipe(Effect.orElseSucceed(() => last))
+          return last
         }),
       ),
     )
@@ -91,23 +96,14 @@ export const layer = Layer.effect(
         Effect.gen(function* () {
           const migration = yield* migrate
           if (migration?.cause) return yield* Effect.failCause(migration.cause)
-          const text = yield* fs
-            .readFileString(file)
-            .pipe(
-              Effect.catch((error) =>
-                error.reason._tag === "NotFound"
-                  ? Effect.succeed(JSON.stringify({ $schema: SchemaURL }, null, 2))
-                  : Effect.fail(error),
-              ),
-            )
-          const before = decode(parseRecord(text))
-          if (Option.isNone(before)) return yield* Effect.fail(new Error("Invalid CLI configuration: " + file))
-          const current = merge(before.value, content)
+          const current = yield* load(migration?.info)
+          last = current
           const next = yield* Effect.try(() => produce(current, update))
           const edits = changes(current, next)
           if (!edits.length) return current
+          const text = (yield* read) ?? JSON.stringify({ $schema: SchemaURL }, null, 2)
           // Resetting the modern mode must not resurrect its earlier boolean spelling.
-          if (before.value.tabs?.enabled !== undefined && next.tabs?.mode !== current.tabs?.mode)
+          if (current.tabs?.enabled !== undefined && next.tabs?.mode !== current.tabs?.mode)
             edits.push({ path: ["tabs", "enabled"], value: undefined })
           const updated = edits.reduce(
             (text, edit) =>
@@ -121,7 +117,8 @@ export const layer = Layer.effect(
           const config = Option.getOrUndefined(decode(parse(updated, errors, { allowTrailingComma: true })))
           if (errors.length || config === undefined) return yield* Effect.fail(new Error("Invalid CLI config update"))
           yield* write(updated.endsWith("\n") ? updated : updated + "\n")
-          return merge(config, content)
+          last = merge(config, content)
+          return last
         }),
       ).pipe(Effect.mapError((cause) => new Error("Failed to update CLI config", { cause }))),
     )
