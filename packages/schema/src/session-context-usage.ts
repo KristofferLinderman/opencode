@@ -157,6 +157,23 @@ export const Info = Schema.Struct({
 }).annotate(named("Info"))
 export type Info = typeof Info.Type
 
+export const Snapshot = Schema.Struct({
+  time: Schema.Number,
+  model: Schema.String,
+  limit: Schema.optional(Schema.Number),
+  output: Schema.optional(Schema.Number),
+  input: Schema.optional(Schema.Number),
+  parts: Schema.Array(
+    Schema.Struct({
+      group: Schema.String,
+      label: Schema.String,
+      text: Schema.optional(Schema.String),
+      tokens: Schema.optional(Schema.Number),
+    }),
+  ),
+}).annotate(named("Snapshot"))
+export type Snapshot = typeof Snapshot.Type
+
 export const RawSlot = Schema.Literals(["system", "tools", "messages"]).annotate(named("RawSlot"))
 export type RawSlot = typeof RawSlot.Type
 
