@@ -9,6 +9,7 @@ import { Snapshot } from "../../snapshot.js"
 import { Tool } from "../../tool.js"
 import { ToolOutput } from "../../tool-output.js"
 import { StepFailedError } from "../error.js"
+import { ContextSnapshot } from "../context-snapshot.js"
 import { SessionEvent } from "../event.js"
 import { SessionMessage } from "../message.js"
 import { SessionModelRequest } from "../model-request.js"
@@ -388,7 +389,16 @@ export const make = Effect.gen(function* () {
           const usage = record.finish ? SessionUsage.record(record.finish.usage, input.model.cost) : undefined
           if (usage) yield* Effect.annotateCurrentSpan("opencode.usage.cost_usd", usage.cost)
           if (record.failure) yield* publisher.publishStepFailure({ ...usage, snapshot, files })
-          if (record.finish && usage && !record.failure)
+          if (record.finish && usage && !record.failure) {
+            const tokens = usage.tokens
+            const total = tokens.input + tokens.cache.read + tokens.cache.write
+            ContextSnapshot.capture(input.sessionID, input.prepared.request, {
+              time: started,
+              model: input.model.ref.providerID + "/" + input.model.ref.id,
+              limit: input.model.limit.context || undefined,
+              output: input.prepared.request.maxTokens,
+              input: record.finish.usage?.contextTokens ?? record.finish.usage?.inputTokens ?? (total || undefined),
+            })
             yield* bus.publish(SessionEvent.Step.Ended, {
               sessionID: input.sessionID,
               assistantMessageID: yield* publisher.startAssistant(),
@@ -399,6 +409,7 @@ export const make = Effect.gen(function* () {
               snapshot,
               files,
             })
+          }
         }
 
         if (llmError && retry?.retry && tools.interactions.length === 0 && !tools.interrupted)
