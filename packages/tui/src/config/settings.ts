@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import type { Setting } from "@opencode/plugin/tui/context"
+import { copyMode } from "./index"
 
 export function pluginCatalogKey(directory: string) {
   return "settings-" + createHash("sha256").update(directory).digest("hex")
@@ -399,9 +400,9 @@ export const settings: BuiltinSetting[] = [
     category: "Terminal",
     path: ["terminal", "copy"],
     description: "Whether selecting text copies it",
-    default: process.platform === "win32" ? "manual" : "select",
-    values: ["manual", "select"],
-    keywords: ["selection", "clipboard"],
+    default: copyMode({}),
+    values: ["manual", "select", "primary", "both"],
+    keywords: ["selection", "clipboard", "primary selection", "middle click"],
   },
   {
     title: "Developer tools",
