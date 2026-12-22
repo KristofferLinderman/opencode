@@ -190,6 +190,15 @@ export type SessionContextUsageBucketID =
 
 export type SessionContextUsageItemRefKind = "system" | "tools" | "instruction" | "message" | "part" | "compaction"
 
+export type SessionContextUsageSnapshot = {
+  time: number
+  model: string
+  limit?: number | undefined
+  output?: number | undefined
+  input?: number | undefined
+  parts: Array<{ group: string; label: string; text?: string | undefined; tokens?: number | undefined }>
+}
+
 export type SessionContextUsageRawSlot = "system" | "tools" | "messages"
 
 export type SessionContextUsageRawRole = "system" | "tools" | "user" | "assistant" | "tool"
@@ -4644,7 +4653,10 @@ export type ExperimentalSessionWaitInput = { readonly sessionID: string }
 
 export type ExperimentalSessionWaitOutput = void
 
-export type ExperimentalSessionTitleGenerateInput = { readonly sessionID: string }
+export type ExperimentalSessionTitleGenerateInput = {
+  readonly sessionID: string
+  readonly automatic?: string | undefined
+}
 
 export type ExperimentalSessionTitleGenerateOutput = void
 
@@ -4655,6 +4667,10 @@ export type ExperimentalSessionContextUsageInput = {
 }
 
 export type ExperimentalSessionContextUsageOutput = { data: SessionContextUsageInfo }["data"]
+
+export type ExperimentalSessionContextSnapshotInput = { readonly sessionID: string }
+
+export type ExperimentalSessionContextSnapshotOutput = { data: SessionContextUsageSnapshot | null }["data"]
 
 export type ExperimentalSessionContextRawInput = {
   readonly sessionID: string

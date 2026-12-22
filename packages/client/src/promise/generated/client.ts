@@ -99,6 +99,8 @@ import type {
   ExperimentalSessionTitleGenerateOutput,
   ExperimentalSessionContextUsageInput,
   ExperimentalSessionContextUsageOutput,
+  ExperimentalSessionContextSnapshotInput,
+  ExperimentalSessionContextSnapshotOutput,
   ExperimentalSessionContextRawInput,
   ExperimentalSessionContextRawOutput,
   ExperimentalSessionAssetInput,
@@ -1217,6 +1219,7 @@ export function make(options: ClientOptions) {
               {
                 method: "POST",
                 path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/title/generate`,
+                query: { automatic: input["automatic"] },
                 successStatus: 204,
                 declaredStatuses: [400, 401, 404],
                 empty: true,
@@ -1232,6 +1235,17 @@ export function make(options: ClientOptions) {
               query: { topItems: input["topItems"], includeText: input["includeText"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404, 500],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+        contextSnapshot: (input: ExperimentalSessionContextSnapshotInput, requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalSessionContextSnapshotOutput }>(
+            {
+              method: "GET",
+              path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/context/snapshot`,
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
               empty: false,
             },
             requestOptions,

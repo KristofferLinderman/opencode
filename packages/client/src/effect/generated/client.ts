@@ -105,6 +105,8 @@ import type {
   ExperimentalSessionTitleGenerateOutput,
   ExperimentalSessionContextUsageInput,
   ExperimentalSessionContextUsageOutput,
+  ExperimentalSessionContextSnapshotInput,
+  ExperimentalSessionContextSnapshotOutput,
   ExperimentalSessionContextRawInput,
   ExperimentalSessionContextRawOutput,
   ExperimentalSessionAssetInput,
@@ -932,9 +934,10 @@ const EndpointExperimentalSessionWait = (raw: RawClient["server.session"]) => (i
 const EndpointExperimentalSessionTitleGenerate =
   (raw: RawClient["server.session"]) => (input: ExperimentalSessionTitleGenerateInput) =>
     preserveEffect<ExperimentalSessionTitleGenerateOutput>()(
-      raw["session.title.generate"]({ params: { sessionID: input["sessionID"] } }).pipe(
-        Effect.mapError(mapClientError),
-      ),
+      raw["session.title.generate"]({
+        params: { sessionID: input["sessionID"] },
+        query: { automatic: input["automatic"] },
+      }).pipe(Effect.mapError(mapClientError)),
     )
 
 const EndpointExperimentalSessionContextUsage =
@@ -944,6 +947,15 @@ const EndpointExperimentalSessionContextUsage =
         params: { sessionID: input["sessionID"] },
         query: { topItems: input["topItems"], includeText: input["includeText"] },
       }).pipe(
+        Effect.mapError(mapClientError),
+        Effect.map((value) => value.data),
+      ),
+    )
+
+const EndpointExperimentalSessionContextSnapshot =
+  (raw: RawClient["server.session"]) => (input: ExperimentalSessionContextSnapshotInput) =>
+    preserveEffect<ExperimentalSessionContextSnapshotOutput>()(
+      raw["session.contextSnapshot"]({ params: { sessionID: input["sessionID"] } }).pipe(
         Effect.mapError(mapClientError),
         Effect.map((value) => value.data),
       ),
@@ -1025,6 +1037,7 @@ const adaptGroupExperimentalSession = (raw: RawClient["server.session"]) => ({
   wait: EndpointExperimentalSessionWait(raw),
   title: { generate: EndpointExperimentalSessionTitleGenerate(raw) },
   contextUsage: EndpointExperimentalSessionContextUsage(raw),
+  contextSnapshot: EndpointExperimentalSessionContextSnapshot(raw),
   contextRaw: EndpointExperimentalSessionContextRaw(raw),
   asset: EndpointExperimentalSessionAsset(raw),
   instructions: {

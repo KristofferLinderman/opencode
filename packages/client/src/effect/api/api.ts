@@ -598,7 +598,10 @@ export type ExperimentalSessionWaitOperation<E = never> = (
   input: ExperimentalSessionWaitInput,
 ) => Effect.Effect<ExperimentalSessionWaitOutput, E>
 
-export type ExperimentalSessionTitleGenerateInput = { readonly sessionID: Session.ID }
+export type ExperimentalSessionTitleGenerateInput = {
+  readonly sessionID: Session.ID
+  readonly automatic?: string | undefined
+}
 export type ExperimentalSessionTitleGenerateOutput = void
 export type ExperimentalSessionTitleGenerateOperation<E = never> = (
   input: ExperimentalSessionTitleGenerateInput,
@@ -613,6 +616,12 @@ export type ExperimentalSessionContextUsageOutput = SessionContextUsage.Info
 export type ExperimentalSessionContextUsageOperation<E = never> = (
   input: ExperimentalSessionContextUsageInput,
 ) => Effect.Effect<ExperimentalSessionContextUsageOutput, E>
+
+export type ExperimentalSessionContextSnapshotInput = { readonly sessionID: Session.ID }
+export type ExperimentalSessionContextSnapshotOutput = SessionContextUsage.Snapshot | null
+export type ExperimentalSessionContextSnapshotOperation<E = never> = (
+  input: ExperimentalSessionContextSnapshotInput,
+) => Effect.Effect<ExperimentalSessionContextSnapshotOutput, E>
 
 export type ExperimentalSessionContextRawInput = {
   readonly sessionID: Session.ID
@@ -1522,6 +1531,7 @@ export interface ExperimentalSessionApi<E = never> {
   readonly wait: ExperimentalSessionWaitOperation<E>
   readonly title: { readonly generate: ExperimentalSessionTitleGenerateOperation<E> }
   readonly contextUsage: ExperimentalSessionContextUsageOperation<E>
+  readonly contextSnapshot: ExperimentalSessionContextSnapshotOperation<E>
   readonly contextRaw: ExperimentalSessionContextRawOperation<E>
   readonly asset: ExperimentalSessionAssetOperation<E>
   readonly instructions: {
