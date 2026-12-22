@@ -6,6 +6,7 @@ import { Flag } from "@opencode/core/flag"
 import { Location } from "@opencode/core/location"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
 import { Global } from "@opencode/util/global"
+import { ContextSnapshot } from "@opencode/core/session/context-snapshot"
 import { SessionContextUsage } from "@opencode/core/session/context-usage"
 import { SessionStats } from "@opencode/core/session/stats"
 import { SessionTitle } from "@opencode/core/session/title"
@@ -511,7 +512,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         "session.title.generate",
         Effect.fn(function* (ctx) {
           const info = yield* requireSession(ctx.params.sessionID)
-          yield* SessionTitle.Service.use((title) => title.generate(ctx.params.sessionID)).pipe(
+          yield* SessionTitle.Service.use((title) => title.generate(ctx.params.sessionID, ctx.query.automatic)).pipe(
             instances.provide(info),
             locationErrors,
           )
@@ -581,6 +582,13 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
               }),
             ),
           }
+        }),
+      )
+      .handle(
+        "session.contextSnapshot",
+        Effect.fnUntraced(function* (ctx) {
+          const info = yield* requireSession(ctx.params.sessionID)
+          return { data: ContextSnapshot.get(info.id) }
         }),
       )
       .handle(
