@@ -867,10 +867,6 @@ function isPlugin(value: unknown): value is Plugin.Definition {
   )
 }
 
-export function useOptionalPlugin() {
-  return useContext(PluginContext)
-}
-
 export function usePlugin() {
   const value = useContext(PluginContext)
   if (!value) throw new Error("PluginProvider is missing")
