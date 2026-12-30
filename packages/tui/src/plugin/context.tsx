@@ -876,3 +876,8 @@ export function usePlugin() {
   if (!value) throw new Error("PluginProvider is missing")
   return value
 }
+
+/** The active plugin context, or none when a component renders outside a PluginProvider. */
+export function useOptionalPlugin() {
+  return useContext(PluginContext)
+}
