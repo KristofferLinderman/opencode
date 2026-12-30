@@ -11,7 +11,8 @@ import { noTimeoutFetch } from "@opencode/util/no-timeout-fetch"
 import { ClipboardProvider, useClipboard } from "./context/clipboard"
 import { LogProvider, type LogSink } from "./context/log"
 import { ExitProvider, useExit } from "./context/exit"
-import { EpilogueProvider } from "./context/epilogue"
+import { Locale } from "./util/locale"
+import { EpilogueProvider, useEpilogue } from "./context/epilogue"
 import { epilogue, type SessionEpilogue } from "./util/presentation"
 import { Selection } from "./util/selection"
 import {
@@ -350,7 +351,7 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                 <EpilogueProvider
                   value={{
                     session: (value) => {
-                      // Route cleanup during renderer teardown must preserve the resume command.
+                      // Renderer teardown must preserve the resume command.
                       if (!renderer.isDestroyed) exit.session = value
                     },
                     updatedVersion: (version) => (exit.updatedVersion = version),
@@ -532,6 +533,7 @@ function App(props: {
   const config = useConfig()
   const devtools = createMemo(() => config.data.debug?.devtools ?? app.channel === "local")
   const route = useRoute()
+  const summary = useEpilogue()
   const [rebuildElapsed, setRebuildElapsed] = createSignal<number>()
   let rebuildTimer: ReturnType<typeof setInterval> | undefined
   onCleanup(() => clearInterval(rebuildTimer))
@@ -753,6 +755,7 @@ function App(props: {
   createEffect(() => {
     const session = route.data.type === "session" ? data.session.get(route.data.sessionID) : undefined
     if (session) active = { id: session.id, title: session.title }
+    summary.session(session ? { title: Locale.truncate(session.title ?? "", 50), sessionID: session.id } : undefined)
     if (!terminalTitleEnabled()) return
 
     if (route.data.type === "home") {

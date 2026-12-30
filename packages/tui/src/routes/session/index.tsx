@@ -99,7 +99,6 @@ import { usePromptRestore } from "../../prompt/restore"
 import { appendToSessionPrompt, clearRestoredSessionPrompt } from "../../component/prompt/draft-stash"
 import type { ProjectedPrompt } from "../../prompt/codec"
 import { deduplicateVisibleImages } from "../../prompt/attachment"
-import { useEpilogue } from "../../context/epilogue"
 import { normalizePath } from "../../util/path"
 import { PermissionPrompt } from "./permission"
 import { FormPrompt } from "./form"
@@ -195,7 +194,6 @@ export function Session(props: {
   onTerminalPicker?: (show: (() => void) | undefined) => void
   width?: number
 }) {
-  const epilogue = useEpilogue()
   const clipboard = useClipboard()
   const paths = useTuiPaths()
   const writeExport = async (file: string, content: string) => {
@@ -244,13 +242,6 @@ export function Session(props: {
     if (!embedded()) currentLocation.set(location())
   })
 
-  if (!embedded()) {
-    createEffect(() => {
-      const title = Locale.truncate(session()?.title ?? "", 50)
-      epilogue.session({ title, sessionID: session()?.id })
-    })
-    onCleanup(() => epilogue.session())
-  }
   // A /btw side thread's main session, which the thread returns to.
   const mainSessionID = createMemo(() => data.session.sideParent(currentSessionID()))
   const descendantSessionIDs = createMemo(() => {
