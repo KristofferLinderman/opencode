@@ -1,6 +1,6 @@
 export * as ContextSnapshot from "./context-snapshot.js"
 import { redactExcerpt } from "@opencode/util/redact-excerpt"
-import type { LLMRequest, ToolEntry } from "@opencode/ai/effect"
+import type { TextRequest, ToolEntry } from "@opencode/ai/effect"
 import type { SessionContextUsage } from "@opencode/schema/session-context-usage"
 
 // Keep recent completed requests only, never provider metadata, credentials or binary media.
@@ -9,7 +9,7 @@ export const get = (id: string) => recent.get(id) ?? null
 
 export function capture(
   id: string,
-  request: Pick<LLMRequest, "system" | "messages" | "tools">,
+  request: Pick<TextRequest, "system" | "messages" | "tools">,
   info: Omit<SessionContextUsage.Snapshot, "parts">,
 ) {
   const parts: SessionContextUsage.Snapshot["parts"][number][] = []
